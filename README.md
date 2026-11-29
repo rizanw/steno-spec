@@ -160,7 +160,7 @@ approve    ↺ lint           ↺ lint        ↺ lint        ↺ next task     
            ↺ review?        ↺ review?     ↺ review?
            approve →        approve →     approve →
 
-↺ sends you back to revise the same stage; only approve moves to the next one.
+↺ sends you back to revise the same stage. Only approve moves to the next one.
 ```
 -->
 
@@ -225,7 +225,7 @@ grows, so what you build today keeps working.
 - [Paseo plugin](packages/paseo/README.md): the steno panel in Paseo, approvals, handing work to an agent
 - [Orca plugin](packages/orca/README.md): the steno panel in Orca, approvals, handing work to an agent
 - [JSON contract](docs/json-contract.md): every shape `steno lsp` and `--json` return
-- [Why steno](docs/why.md): how it compares with Kiro, Spec Kit and EGM, and where the token savings come from
+- [FAQ](docs/faq.md): short answers on agents, models, token use, approvals and coming from Kiro
 - [Contributing](CONTRIBUTING.md): building from source, tests, commit messages, design principles
 
 ## License

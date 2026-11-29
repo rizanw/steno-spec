@@ -1,5 +1,7 @@
 # Agents & integrations
 
+Which coding agents steno installs its skills for, and the editors and tools it works inside.
+
 ## Supported agents
 
 `steno init --agent` takes a comma list of these keys (default `claude,codex`):
@@ -7,7 +9,7 @@
 | Key | Agent | Skills folder | Notes |
 |---|---|---|---|
 | `claude` | Claude Code | `.claude/skills/` | invoke as `/steno-spec` etc., or just describe what you want |
-| `codex` | OpenAI Codex CLI | `.agents/skills/` | reads the canonical copy directly, no link |
+| `codex` | OpenAI Codex | `.agents/skills/` | reads the canonical copy directly, no link |
 | `opencode` | OpenCode | `.agents/skills/` | reads the canonical copy directly, no link |
 | `antigravity` | Google Antigravity | `.agents/skills/` | reads the canonical copy directly, no link |
 | `cursor` | Cursor | `.cursor/skills/` | |
@@ -15,7 +17,7 @@
 | `gemini` | Gemini CLI | `.gemini/skills/` | |
 | `kiro` | Kiro | `.kiro/skills/` | see [Coming from Kiro](#coming-from-kiro) |
 
-The canonical skills always live in `.agents/skills/`, the path of the open Agent Skills spec. Every other agent gets a relative symlink per skill, or a copy with `--copy`. Claude Code and Codex are the primary targets; the others install to their documented skills paths and are less tested.
+The canonical skills always live in `.agents/skills/`, the path of the open Agent Skills spec. Every other agent gets a relative symlink per skill, or a copy with `--copy`. Claude Code and Codex get the most testing. The others install to their documented skills paths.
 
 ### Any other agent
 
@@ -98,7 +100,7 @@ shows a warning bar with the command that installs the plugin's version. **Set U
 The [Orca plugin](../packages/orca/README.md) adds a **steno** panel to [Orca](https://github.com/stablyai/orca)'s right
 sidebar, for the worktree you have focused. It shows the same specs, steering and lint problems, and the
 same approvals. To write, review or run something, it starts the agent you pick in that worktree and types
-one of the calls above into its terminal, unsent; when it cannot, it copies the call to the clipboard.
+one of the calls above into its terminal without sending it. When it cannot, it copies the call to the clipboard.
 
 The plugin carries its own CLI and language server. The agents it starts run `steno` from Orca's `PATH`:
 
@@ -111,7 +113,7 @@ npm install -g steno-spec
 ## Building another integration
 
 The VS Code extension and the Paseo and Orca plugins use nothing private. `steno lsp` is a language server any editor can start, and every
-command takes `--json`; both return the shapes in the [JSON contract](json-contract.md). See
+command takes `--json`. Both return the shapes in the [JSON contract](json-contract.md). See
 [`steno lsp`](cli.md#steno-lsp) for what the server offers.
 
 ## EGM (Elephant-Goldfish Model)
@@ -149,7 +151,7 @@ codex plugin marketplace add google/elephant-goldfish-model
 codex plugin add egm@egm
 ```
 
-With `reviewer: default`, `steno-review` starts its own zero-history reviewers using the personas in `.agents/skills/steno-review/reviewers/`: scope, completeness, clarity, code-fit, implementability, and EARS. The scope reviewer only proposes what to cut, defer, merge or split. Every finding is a `fix` (rewrite or delete existing text), a `decide` (a question for you, with options) or a `note` for the next stage; the skill asks you the `decide` findings first and never adds to the spec without your yes. When you choose a split, the skill creates the new spec with `steno new` and moves the requirements into it before it removes them from the original. Either way the reviewer reads only the packet from `steno review`. If the harness cannot spawn a sub-agent, the skill stops and tells you, instead of reviewing inside the same context that wrote the document.
+With `reviewer: default`, `steno-review` starts its own zero-history reviewers using the personas in `.agents/skills/steno-review/reviewers/`: scope, completeness, clarity, code-fit, implementability, and EARS. The scope reviewer only proposes what to cut, defer, merge or split. Every finding is a `fix` (rewrite or delete existing text), a `decide` (a question for you, with options) or a `note` for the next stage. The skill asks you the `decide` findings first and never adds to the spec without your yes. When you choose a split, the skill creates the new spec with `steno new` and moves the requirements into it before it removes them from the original. Either way the reviewer reads only the packet from `steno review`. If the harness cannot spawn a sub-agent, the skill stops and tells you, instead of reviewing inside the same context that wrote the document.
 
 For Claude Code, `steno init` also writes each persona as a registered read-only sub-agent in `.claude/agents/steno-reviewer-<persona>.md` (tools: Read, Grep, Glob). The skill uses these when they exist, because a registered reviewer starts with far less context than a general-purpose sub-agent handed the same persona file. Restart Claude Code after `steno init` so it loads them. Other agents fall back to a plain sub-agent.
 
@@ -180,7 +182,7 @@ approved, and sets the phase from what exists:
 steno import .kiro/specs/login
 ```
 
-Import rewrites requirement headings to the short `## R1 Title` form; both forms parse. Use the
+Import rewrites requirement headings to the short `## R1 Title` form. Both forms parse. Use the
 shared folder if you want the files byte-for-byte unchanged.
 
 The only addition steno makes to Kiro's format is the optional `{#D-id}` anchor and `_Satisfies:_`

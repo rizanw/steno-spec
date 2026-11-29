@@ -5,7 +5,7 @@ steno adds gates and checks, not ceremony.
 
 ## 1. Install
 
-Install the CLI from npm (Node ≥ 22). The package is `steno-spec`; the command is `steno`:
+Install the CLI from npm (Node ≥ 22). The package is `steno-spec` and the command is `steno`:
 
 ```bash
 npm install -g steno-spec

@@ -34,7 +34,7 @@ flowchart LR
   done -- "drift review?" --> done
 ```
 
-Every gated stage ends the same way. The first two steps loop back to the same document until it is right; only the third moves forward:
+Every gated stage ends the same way. The first two steps loop back to the same document until it is right. Only the third moves forward:
 
 1. **Lint.** `steno lint <stage>` checks the file mechanically: EARS form, undefined terms, criteria with no design or task, leftover template text. Errors block approval.
 2. **Review (optional).** `steno-review` hands a packet with only that document to reviewers that have not seen your conversation. Lint finds what a rule can find; review finds contradictions, gaps and vague outcomes. Use it before approving anything you would not want to redo. A review is one full round and at most one verify round. Reviewers may rewrite or question what is there, but anything that would add to the spec or change its scope comes to you as a question first, and it has passed when no high finding is open and every question has an answer.
@@ -43,7 +43,7 @@ Every gated stage ends the same way. The first two steps loop back to the same d
 After the last task, a drift review compares the finished code with the spec.
 
 A spec's phase lives in `spec.yaml`. Through the gated stages only an approval moves it forward, and only when `steno lint` has no errors for that file (unless `steno approve --force`). Finishing the last task moves the spec from execute to done, and reopening a task moves it back. A done spec that gets new, unticked tasks in `tasks.md` counts as in execute again, and `steno reopen` moves a done spec back before you write them.
-Approving writes nothing; the next file's skeleton is written by `steno scaffold` when its phase skill starts, so a file exists only once the phase has begun, and the agent still never starts from a blank page.
+Approving writes nothing. The next file's skeleton is written by `steno scaffold` when its phase skill starts. So a file only exists once its phase has begun, and the agent still never starts from a blank page.
 
 Two modes:
 
@@ -197,7 +197,7 @@ Steering files and `.steno/config.yaml` have their own rules (`steering/*`, `con
 1. the task line, its parent and its siblings
 2. the acceptance criteria the task references, and only those
 3. the Glossary terms those criteria use
-4. the design sections the task references, in two tiers: the **primary** section (the first `_Design:_` reference) is kept whole and cut last; **secondary** sections are filtered to the lines that mention the task's criteria
+4. the design sections the task references, in two tiers: the **primary** section (the first `_Design:_` reference) is kept whole and cut last, and **secondary** sections are filtered to the lines that mention the task's criteria
 5. likely files: paths in backticks from the task and its design sections, marked `(new)` when they do not exist yet
 6. steering files whose pattern matches those files
 7. the command to run when finished
@@ -207,7 +207,7 @@ Anything trimmed is named in the header so the agent can fetch it with `steno sh
 
 ## Steering
 
-Optional project-wide context in `.steno/steering/*.md`, in a format compatible with Kiro's steering files: the core three run 1.5–4 KB each, every line a specific fact; topic files 0.5–1.5 KB. Specific beats short: a 300-byte keyword list briefs nobody, and `steno steer lint` says so.
+Optional project-wide context in `.steno/steering/*.md`, in a format compatible with Kiro's steering files: the core three run 1.5–4 KB each, every line a specific fact. Topic files run 0.5–1.5 KB. Specific beats short: a 300-byte keyword list briefs nobody, and `steno steer lint` says so.
 
 ```md
 ---
@@ -231,17 +231,17 @@ Writing `product.md`, `tech.md` and `structure.md` is split the same way as ever
 
 1. `steno steer scan` reads manifests and folder names (never source) and suggests files. The core three are `always`; topic files such as `database.md`, `api.md`, `auth.md`, `i18n.md`, `ui.md`, `testing.md`, `infra.md`, `ci.md`, `messaging.md` and `domain.md` appear only when the repo shows evidence, each with a `fileMatchPattern` derived from the folders found and a short `read:` list. A topic with only one or two files behind it is marked weak and offered, not written, so a lone `vercel.json` does not earn an `infra.md`.
 2. `steno steer new --all` writes skeletons with topic headings (`database.md` has Engine and client, Tables, Schema conventions, Migrations, Invariants, Query patterns, Seeds and test data).
-3. `steno steer schema` prints the tables, columns and foreign keys from the SQL migrations, Prisma or Drizzle schema, or SQLAlchemy models in a compact one-line-per-table form; `database.md` carries it so data tasks see the real schema without reading migrations.
+3. `steno steer schema` prints the tables, columns and foreign keys from the SQL migrations, Prisma or Drizzle schema, or SQLAlchemy models in a compact one-line-per-table form. `database.md` carries it so data tasks see the real schema without reading migrations.
 4. The `steno-steer` skill reads only the `read:` list, fills each file with facts, and runs `steno steer lint`.
 
-On an empty folder the scan reports greenfield and the skill stops instead of inventing a product and a stack; brainstorm or write the first spec, then generate steering once code exists.
+On an empty folder the scan reports greenfield and the skill stops instead of inventing a product and a stack. Brainstorm or write the first spec, then generate steering once code exists.
 
 `always` files are read in full when a spec starts and head-truncated in task packets, so they cost little per task; `steno steer lint` still fails when they exceed `steeringBudget` together, and warns when a file is too thin (`steering/thin`), has the wrong shape (`steering/shape`:
 `structure.md` needs a tree or table, `tech.md` a command block) or packs several facts into one bullet (`steering/packed`). Put domain rules in the topic file where they apply, not in `product.md`.
 
 ### Design skills
 
-A spec is a UI spec when its requirements, or the files its design names, describe a page, screen, panel or component a person sees; when unsure, the agent asks. Only a UI spec gets the offer: while writing the design, the agent lists the design skills it knows it has, accepts any skill the person names (for example impeccable), and lets them answer "none". With a skill chosen, it asks for a mode, recommending the first that fits:
+A spec is a UI spec when its requirements, or the files its design names, describe a page, screen, panel or component a person sees. When unsure, the agent asks. Only a UI spec gets the offer: while writing the design, the agent lists the design skills it knows it has, accepts any skill the person names (for example impeccable), and lets them answer "none". With a skill chosen, it asks for a mode, recommending the first that fits:
 
 - `host`: the UI sits in a plugin or extension of another app and follows that app's look.
 - `brand`: the UI has a look of its own.
@@ -260,11 +260,23 @@ When a skill is recorded and `.steno/steering/ui.md` does not exist yet, the tas
 
 `steno scaffold --help` holds the full steps the agent follows, under *Design skill*.
 
+## Token budget, by design
+
+- Each skill is 20–50 lines, and CI fails any `SKILL.md` over 80 lines or 1200 tokens (`pnpm lint:skills`).
+- Templates, validation, traceability and task state live in the CLI, at zero tokens.
+- Agents fetch by stable id (`steno show R1.2`, `D-auth`, `T2.1`), never `cat` the whole spec.
+- Steering files enter a packet only when their `fileMatchPattern` matches the task's files, and
+  `steno steer lint` caps the `always` ones together (`steeringBudget`, 4000 tokens by default, about 2% of
+  a 200k window; Kiro's three files cost about 1900) and flags files too thin to brief anyone.
+- `steno steer scan` suggests steering files from manifests and folders at zero tokens: the core
+  `product`, `tech`, `structure`, plus `database`, `api`, `auth`, `i18n`, `ui`, `testing`, `infra`,
+  `ci`, `messaging` or `domain` only when the repo shows evidence for them.
+
 ## State and change tracking
 
 `spec.yaml` is owned by the CLI: phase, mode, kind and approval dates.
 `steno status` keeps a hash of each file in `.steno/cache/` (local, never committed) and tells the agent
-which files changed since it last looked, so it re-reads only what moved. `steno status --json` reads the hashes without updating them. Task state lives in the checkboxes of `tasks.md`; `steno next` finds the next one so nobody re-reads the list.
+which files changed since it last looked, so it re-reads only what moved. `steno status --json` reads the hashes without updating them. Task state lives in the checkboxes of `tasks.md`, and `steno next` finds the next one so nobody re-reads the list.
 
 ## Configuration
 

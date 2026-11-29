@@ -35,7 +35,7 @@ steno review --stage drift      # after the last task: does the code still match
 | `--root <dir>` | Runs against the project in `<dir>`. By default steno walks up from the current folder until it finds a `.steno/` folder. Use `steno --root . init` to set up a project inside a folder that already belongs to another steno project. |
 | `--version`, `--help` | Work as you would expect. `--version` also names the JSON contract's protocol version, for example `0.1.2 (protocol 1)`. Every command also accepts `--help`. |
 
-**Picking a spec.** Many commands take an optional `[spec]` argument, the spec's slug (for example `login-with-email`). You can leave it out when there is only one spec, or only one that is not finished yet; steno picks that one. If it can't tell which one you mean, it lists the candidates and asks you to name one.
+**Picking a spec.** Many commands take an optional `[spec]` argument, the spec's slug (for example `login-with-email`). You can leave it out when there is only one spec, or only one that is not finished yet, and steno picks that one. If it can't tell which one you mean, it lists the candidates and asks you to name one.
 
 ---
 
@@ -71,7 +71,7 @@ Each file has an **inclusion** mode that decides when it is used:
 
 - `always`: added to every task.
 - `fileMatch`: added only when the task touches files that match its pattern, such as `src/db/**`.
-- `manual`: never added automatically; fetch it with `steno show steering/<file>`.
+- `manual`: never added automatically. Fetch it with `steno show steering/<file>`.
 
 ### `steno steer scan`
 
@@ -90,7 +90,7 @@ That entry says: write a `database.md`, use it for files under `prisma/` or `src
 **What it suggests**
 
 - **Always:** the core three, `product.md`, `tech.md` and `structure.md`, with inclusion `always`.
-- **Only with evidence:** topic files, with inclusion `fileMatch`. The topics are `database`, `api`, `auth`, `i18n`, `ui`, `testing`, `infra`, `ci`, `messaging` and `domain`. For example, `database` needs an ORM, a migrations folder or `.sql` files; `api` needs a routes or api folder, or an OpenAPI or GraphQL schema.
+- **Only with evidence:** topic files, with inclusion `fileMatch`. The topics are `database`, `api`, `auth`, `i18n`, `ui`, `testing`, `infra`, `ci`, `messaging` and `domain`. For example, `database` needs an ORM, a migrations folder or `.sql` files, and `api` needs a routes or api folder, or an OpenAPI or GraphQL schema.
 
 Each topic suggestion is either **strong** (a matching dependency, or at least three files behind it) or **weak** (only one or two files, like a lone `vercel.json`). Weak suggestions are listed so you can decide, but `steer new --all` skips them.
 
@@ -108,7 +108,7 @@ steno steer new database         # just one file (".md" is optional)
 steno steer new billing -m "src/billing/**"
 ```
 
-You can use any kebab-case name. Known topics such as `database` get their own headings; any other name gets a generic layout.
+You can use any kebab-case name. Known topics such as `database` get their own headings. Any other name gets a generic layout.
 
 | Option | What it does |
 |---|---|
@@ -148,7 +148,7 @@ The `steno-steer` skill pastes this output into `database.md` inside a ```` ```s
 
 ### `steno steer lint`
 
-Checks your steering files for problems. It exits with code 2 if it finds any errors; warnings alone don't change the exit code.
+Checks your steering files for problems. It exits with code 2 if it finds any errors. Warnings alone don't change the exit code.
 
 | Rule | Level | What it catches | How to fix it |
 |---|---|---|---|
@@ -197,7 +197,7 @@ The slug must be kebab-case: lowercase words joined by hyphens.
 
 ### `steno quick <slug>`
 
-Starts a **quick** spec: requirements, design and tasks are all written at once, with no approval steps, and the spec goes straight to the execute phase. Use it for small changes you already understand well. Takes `-t, --title` and `-d, --description` like `steno new`; the description goes into `requirements.md`.
+Starts a **quick** spec: requirements, design and tasks are all written at once, with no approval steps, and the spec goes straight to the execute phase. Use it for small changes you already understand well. Takes `-t, --title` and `-d, --description` like `steno new`; and the description goes into `requirements.md`.
 
 ### `steno import <dir> [slug]`
 
@@ -256,9 +256,9 @@ steno approve requirements
 
 Writes the empty template for the current phase (`requirements.md`, `bugfix.md`, `design.md` or `tasks.md`) if it doesn't exist yet. If it already exists, nothing happens, so it is safe to run more than once.
 
-Each phase skill runs this as its first step. A file therefore only appears once someone has actually started that phase; until then, `steno status` says that file is `not started`.
+Each phase skill runs this as its first step. A file therefore only appears once someone has actually started that phase. Until then, `steno status` says that file is `not started`.
 
-Its `--help` also carries the *Design skill* steps the design and tasks skills follow for a UI spec; see [Design skills](concepts.md#design-skills).
+Its `--help` also carries the *Design skill* steps the design and tasks skills follow for a UI spec. See [Design skills](concepts.md#design-skills).
 
 ---
 
@@ -370,7 +370,7 @@ What the editor gets:
 - **Diagnostics:** the findings of `steno lint` and `steno steer lint` for every spec and steering file, open or not, updated as you type and when files change on disk. The one exception is `steering/no-match`, which only the command reports.
 - **Outline:** requirements, criteria, design sections and tasks of the open document.
 - **Task lenses:** in an open `tasks.md`, a *Run* marker above each unchecked task and a *Done* marker above each checked one.
-- **steno requests:** the spec tree, a task's context packet, marking a task done or reopening it, approving a stage, and reopening a done spec. All of them read saved files; all but the tree refuse while a document they need has unsaved edits.
+- **steno requests:** the spec tree, a task's context packet, marking a task done or reopening it, approving a stage, and reopening a done spec. All of them read saved files, and all but the tree refuse while a document they need has unsaved edits.
 
 The requests, their answers and the protocol version are described in the [JSON contract](json-contract.md).
 

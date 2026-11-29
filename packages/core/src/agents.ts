@@ -13,7 +13,7 @@ export interface AgentTarget {
 }
 
 export const AGENTS: AgentTarget[] = [
-  { key: 'codex', label: 'OpenAI Codex CLI', skillsDir: '.agents/skills', native: true },
+  { key: 'codex', label: 'OpenAI Codex', skillsDir: '.agents/skills', native: true },
   { key: 'opencode', label: 'OpenCode', skillsDir: '.agents/skills', native: true },
   { key: 'antigravity', label: 'Google Antigravity', skillsDir: '.agents/skills', native: true },
   { key: 'claude', label: 'Claude Code', skillsDir: '.claude/skills', subagentsDir: '.claude/agents' },

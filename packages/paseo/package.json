@@ -40,7 +40,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@getpaseo/plugin": "0.16.2",
+    "@getpaseo/plugin": "0.17.1",
     "@steno/core": "workspace:*",
     "@steno/host": "workspace:*",
     "@types/react": "~19.2.0",
@@ -48,7 +48,7 @@
     "react": "19.1.0",
     "react-native": "0.81.5",
     "steno-spec": "workspace:*",
-    "vscode-jsonrpc": "^10.0.0",
+    "vscode-jsonrpc": "^10.0.1",
     "zod": "^4.4.3"
   }
 }

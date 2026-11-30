@@ -1,0 +1,5 @@
+/* Starlight's content column fits about 88 characters a line; reading copy stays nearer 70 (the `ch` unit is a digit wide, wider than an average letter). Tables and code keep
+   the full column, since their rows are scanned rather than read. */
+.sl-markdown-content :is(p, li, blockquote) { max-width: 60ch; }
+.sl-markdown-content p, .sl-markdown-content li { text-wrap: pretty; }
+.sl-markdown-content :is(h1, h2, h3, h4), h1#_top { text-wrap: balance; }

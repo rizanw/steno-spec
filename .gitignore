@@ -42,6 +42,9 @@ packages/vscode/.vscode-test/
 # the example project commits its spec so readers can see real steno output
 !examples/*/.steno/
 
+# Astro's generated types and content cache for the site
+site/.astro/
+
 # local tool state
 .fallow/
 .claude/settings.local.json

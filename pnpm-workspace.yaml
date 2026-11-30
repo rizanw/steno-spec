@@ -1,5 +1,7 @@
 packages:
   - packages/*
+  # Outside the root build filter and vitest projects: `pnpm build` and `pnpm test` do not touch the site.
+  - site
 allowBuilds:
   esbuild: true
   # @vscode/vsce-sign ships the signing binary its postinstall unpacks; `vsce package` needs it

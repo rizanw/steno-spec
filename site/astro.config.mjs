@@ -6,6 +6,7 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SIDEBAR_ORDER, unlisted } from './src/lib/sidebar.ts';
 import remarkRepoLinks from './src/plugins/remark-repo-links.ts';
+import remarkMermaid from './src/plugins/remark-mermaid.ts';
 
 export const SITE = 'https://steno.rzndwb.xyz';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -19,7 +20,7 @@ for (const file of unlisted(readdirSync(DOCS), SIDEBAR_ORDER)) {
 export default defineConfig({
   site: SITE,
   trailingSlash: 'always',
-  markdown: { remarkPlugins: [[remarkRepoLinks, { root: ROOT }]] },
+  markdown: { remarkPlugins: [[remarkRepoLinks, { root: ROOT }], remarkMermaid] },
   // Pages are bundled before they render, so `import.meta.url` there no longer points into `site/src`; code that
   // reads the repository takes its root from here.
   vite: { define: { __STENO_ROOT__: JSON.stringify(ROOT) } },

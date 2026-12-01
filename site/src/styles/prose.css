@@ -3,3 +3,6 @@
 .sl-markdown-content :is(p, li, blockquote) { max-width: 60ch; }
 .sl-markdown-content p, .sl-markdown-content li { text-wrap: pretty; }
 .sl-markdown-content :is(h1, h2, h3, h4), h1#_top { text-wrap: balance; }
+/* A diagram is drawn by script after load; the source text is kept out of sight until then so it does not flash. */
+.sl-markdown-content pre.mermaid { background: none; border: 0; padding: 0; text-align: center; overflow-x: auto; }
+.sl-markdown-content pre.mermaid:not([data-processed]) { visibility: hidden; }

@@ -13,3 +13,5 @@
     padding-bottom: 2rem;
   }
 }
+/* With scripts off a diagram is never drawn, so its source is shown as a plain code block instead. */
+.sl-markdown-content pre.mermaid:not([data-processed]) { visibility: visible; text-align: start; padding: 1rem; border: 1px solid var(--sl-color-hairline-shade); }

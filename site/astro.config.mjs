@@ -4,7 +4,7 @@ import starlight from '@astrojs/starlight';
 import sitemap from '@astrojs/sitemap';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SIDEBAR_ORDER, unlisted } from './src/lib/sidebar.ts';
+import { SIDEBAR_GROUPS, SIDEBAR_ORDER, unlisted } from './src/lib/sidebar.ts';
 import remarkRepoLinks from './src/plugins/remark-repo-links.ts';
 import remarkMermaid from './src/plugins/remark-mermaid.ts';
 
@@ -28,11 +28,11 @@ export default defineConfig({
     starlight({
       title: 'steno',
       disable404Route: true,
-      customCss: ['./src/styles/theme.css', './src/styles/prose.css'],
+      customCss: ['./src/styles/theme.css', './src/styles/prose.css', './src/styles/sidebar.css'],
       logo: { src: '../assets/steno.svg' },
       components: { Head: './src/components/Head.astro', Hero: './src/components/landing/Hero.astro', SocialIcons: './src/components/SocialIcons.astro' },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/rizanw/steno-spec' }],
-      sidebar: SIDEBAR_ORDER.map(slug => ({ slug })),
+      sidebar: SIDEBAR_GROUPS.map(g => ({ label: g.label, items: g.docs.map(slug => ({ slug })) })),
     }),
     // Listed here so the not-found page can be left out; Starlight then skips adding its own sitemap.
     sitemap({ filter: page => !new URL(page).pathname.startsWith('/404') }),

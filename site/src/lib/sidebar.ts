@@ -1,8 +1,12 @@
-/**
- * The sidebar, in order, as `docs/` file names. The landing page links and the not-found page read this same list,
- * so a doc is listed in one place.
- */
-export const SIDEBAR_ORDER = ['getting-started', 'concepts', 'cli', 'agents', 'json-contract'];
+/** The sidebar's groups, in order, each listing its docs by `docs/` file name. A doc is listed here and nowhere else. */
+export const SIDEBAR_GROUPS: { label: string; docs: string[] }[] = [
+  { label: 'Start', docs: ['getting-started', 'concepts'] },
+  { label: 'Use', docs: ['agents'] },
+  { label: 'Reference', docs: ['cli', 'json-contract'] },
+];
+
+/** Every doc in sidebar order, ignoring the groups; the landing page links and the not-found page read this list. */
+export const SIDEBAR_ORDER = SIDEBAR_GROUPS.flatMap(g => g.docs);
 
 /**
  * Docs a build would turn into pages that no navigation links to: every `docs/*.md` except the FAQ, whose answers

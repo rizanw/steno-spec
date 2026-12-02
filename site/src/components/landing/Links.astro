@@ -1,0 +1,37 @@
+---
+import { docLinks, npmPackage, pkg } from '../../lib/landing-facts.js';
+
+// The docs in sidebar order, so a doc added there shows up here too.
+---
+
+<section class="links" aria-labelledby="links-title">
+  <h2 id="links-title">Read the docs</h2>
+  <div class="cols">
+    <ul class="docs">
+      {docLinks.map(({ title, href }) => (
+        <li><a class="go" href={href}>{title}</a></li>
+      ))}
+    </ul>
+    <ul class="project" aria-label="Project">
+      <li><a class="go" href={pkg.repo}>Source on GitHub</a><span>{pkg.repo.replace(/^https:\/\//, '')}</span></li>
+      <li><a class="go" href={`https://www.npmjs.com/package/${npmPackage}`}>Package on npm</a><span>{npmPackage}, {pkg.license} license</span></li>
+    </ul>
+  </div>
+</section>
+
+<style>
+  .links { padding-block: clamp(2rem, 5vw, 3.5rem) 1rem; border-top: 1px solid var(--sl-color-gray-5); margin-top: clamp(2rem, 5vw, 3.5rem); }
+  h2 { color: var(--sl-color-white); font-family: var(--steno-display-font); font-size: var(--steno-section-title); line-height: 1.1; letter-spacing: -0.02em; font-weight: 800; margin: 0; }
+  .cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 5vw, 4.5rem); margin-top: 1.5rem; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  .docs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 2.5rem; align-content: start; }
+  .docs a { font-size: var(--sl-text-lg); }
+  li { margin: 0; display: grid; gap: 0.3rem; align-content: start; }
+  .project { display: grid; gap: 1.5rem; align-content: start; }
+  a { color: var(--sl-color-white); font-weight: 700; text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+  li span { color: var(--sl-color-gray-3); font-size: var(--sl-text-sm); line-height: 1.5; text-wrap: pretty; }
+  @media (max-width: 50rem) {
+    .cols, .docs { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

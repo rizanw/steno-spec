@@ -1,0 +1,299 @@
+---
+import demo from '../../../../assets/demo.gif';
+import still from '../../assets/demo-still.png';
+import { init, install, pkg } from '../../lib/landing-facts.js';
+
+// Starlight renders this in place of its own hero on the one page whose frontmatter has `hero`: the home page.
+// The package description reads "what: how"; the part before the colon is the headline, the rest its subline.
+const { description } = pkg;
+const cut = description.indexOf(': ');
+const [headline, subline] = cut > 0 ? [description.slice(0, cut), description.slice(cut + 2)] : [description, ''];
+const sub = subline && subline[0].toUpperCase() + subline.slice(1);
+const commands = [
+  { cmd: install, note: 'Install the CLI' },
+  { cmd: init, note: 'Set up your project' },
+];
+// Written in the slash form Claude Code and Copilot take. Codex starts a skill with `$`, which the walkthrough shows.
+const prompts = [
+  { id: 'idea', tab: 'Rough idea', cmd: '/steno-brainstorm a dark mode for the app' },
+  { id: 'feature', tab: 'New feature', cmd: '/steno-spec let users reset their password by email' },
+  { id: 'bugfix', tab: 'Bug fix', cmd: '/steno-spec bugfix: the cart total ignores discount codes' },
+];
+const recording = 'A recorded terminal session: steno status prints a finished spec, steno show R1 prints one requirement, and steno ctx T2.1 prints the packet an agent gets for one task.';
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="copy">
+    <h1 id="hero-title">{headline}</h1>
+    {sub && <p class="sub">{sub}</p>}
+    <ol class="steps">
+      {commands.map(({ cmd, note }, i) => (
+        <li>
+          <span class="lamp" aria-hidden="true">{i + 1}</span>
+          <div class="step">
+            <span class="note">{note}</span>
+            <div class="plate">
+              <code>{cmd.split(' ').map((word, w) => <>{w > 0 && ' '}<span class="word">{word}</span></>)}</code>
+              <button type="button" class="copy-btn" data-copy={cmd} hidden>Copy<span class="sr-only"> {cmd}</span></button>
+            </div>
+          </div>
+        </li>
+      ))}
+      <li>
+        <span class="lamp" aria-hidden="true">{commands.length + 1}</span>
+        <div class="step">
+          <span class="note">Start a spec</span>
+          <p class="next">Open your agent and call a skill:</p>
+          <div class="prompts" data-prompts>
+            <div class="tabs" role="tablist" aria-label="Example prompts" hidden>
+              {prompts.map(({ id, tab }, i) => (
+                <button type="button" role="tab" id={`tab-${id}`} aria-controls={`prompt-${id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{tab}</button>
+              ))}
+            </div>
+            {prompts.map(({ id, tab, cmd }) => (
+              <div class="prompt" id={`prompt-${id}`} aria-labelledby={`tab-${id}`}>
+                <span class="hint">{tab}</span>
+                <div class="plate">
+                  <code>{cmd.split(' ').map((word, w) => <>{w > 0 && ' '}<span class="word">{word}</span></>)}</code>
+                  <button type="button" class="copy-btn" data-copy={cmd} hidden>Copy<span class="sr-only"> {cmd}</span></button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p class="next more"><a class="go" href="/getting-started/">Walk through a first spec</a></p>
+        </div>
+      </li>
+    </ol>
+    <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
+  </div>
+  <figure class="demo">
+    <a href={demo.src} class="full">
+      <picture>
+        <source srcset={still.src} media="(prefers-reduced-motion: reduce)" />
+        <img src={demo.src} width={demo.width} height={demo.height} decoding="async" alt={recording} />
+      </picture>
+    </a>
+    <figcaption>steno status, steno show and steno ctx, recorded on the example spec.</figcaption>
+  </figure>
+</section>
+
+<script>
+  // Without scripts the buttons stay hidden and the commands are plain selectable text.
+  const status = document.querySelector<HTMLElement>('[data-copy-status]');
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('.copy-btn')) {
+    const label = btn.firstChild!;
+    btn.hidden = false;
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy ?? '');
+        label.textContent = 'Copied';
+        if (status) status.textContent = `Copied ${btn.dataset.copy}`;
+        setTimeout(() => { label.textContent = 'Copy'; }, 1600);
+      } catch {
+        // No clipboard access: select the command so the visitor can copy it by hand.
+        const code = btn.previousElementSibling!;
+        getSelection()?.selectAllChildren(code);
+        label.textContent = 'Press ⌘C or Ctrl+C';
+        if (status) status.textContent = 'Command selected. Copy it with your keyboard';
+        btn.addEventListener('blur', () => { label.textContent = 'Copy'; }, { once: true });
+      }
+    });
+  }
+
+  // Without scripts every example prompt stays stacked and labelled. With them, the labels become tabs over one
+  // plate. The tabs never change on their own: a prompt that moves while someone selects it cannot be copied.
+  const group = document.querySelector<HTMLElement>('[data-prompts]');
+  if (group) {
+    const list = group.querySelector<HTMLElement>('[role="tablist"]')!;
+    const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')!)!);
+    const show = (index: number, focus: boolean) => {
+      tabs.forEach((tab, i) => {
+        const on = i === index;
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+        panels[i].classList.toggle('off', !on);
+      });
+      const code = panels[index].querySelector('code')!;
+      code.classList.remove('typed');
+      void code.offsetWidth;  // restarts the typing animation when the same tab is shown again
+      code.classList.add('typed');
+      if (focus) tabs[index].focus();
+    };
+    panels.forEach(panel => { panel.setAttribute('role', 'tabpanel'); panel.classList.add('tabbed'); });
+    list.hidden = false;
+    group.classList.add('tabbed');
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => show(i, false));
+      tab.addEventListener('keydown', event => {
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+        const to = step !== undefined ? (i + step + tabs.length) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
+        if (to < 0) return;
+        event.preventDefault();
+        show(to, true);
+      });
+    });
+    tabs.forEach((_, i) => panels[i].classList.toggle('off', i !== 0));
+  }
+</script>
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: clamp(2rem, 5vw, 4.5rem);
+    align-items: center;
+    padding-block: clamp(0.5rem, 3vw, 2.5rem) clamp(2rem, 5vw, 4rem);
+  }
+  h1 {
+    font-family: var(--steno-display-font);
+    font-size: clamp(2.4rem, 1.4rem + 3.6vw, 4.25rem);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+    color: var(--sl-color-white);
+    text-wrap: balance;
+    max-width: 13ch;
+  }
+  .sub {
+    margin-top: 1.1rem;
+    font-size: clamp(1.05rem, 0.95rem + 0.4vw, 1.3rem);
+    line-height: 1.5;
+    color: var(--sl-color-gray-2);
+    max-width: 38ch;
+    text-wrap: pretty;
+  }
+  .steps { list-style: none; padding: 0; margin: 1.75rem 0 0; display: grid; gap: 0.9rem; max-width: 38rem; }
+  .steps li { margin: 0; display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: 0.75rem; }
+  /* Square lamps, the mark's pixel unit; the stages track further down uses the same lamp. */
+  .lamp {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-top: 0.05rem;
+    display: grid;
+    place-items: center;
+    background: var(--steno-blue);
+    color: var(--steno-paper);
+    font: 700 var(--sl-text-xs) / 1 var(--__sl-font-mono, ui-monospace), monospace;
+  }
+  .note { display: block; font-size: var(--sl-text-sm); font-weight: 600; color: var(--sl-color-gray-3); line-height: 1.6rem; margin-bottom: 0.3rem; }
+  .plate {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: var(--steno-navy);
+    border: 1px solid hsl(214, 52%, 26%);
+    padding: 0.55rem 0.55rem 0.55rem 1rem;
+  }
+  :global(:root:not([data-theme='light'])) .plate { border-color: hsl(205, 60%, 52%); }
+  .plate code {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    padding: 0.3rem 0;
+    color: var(--steno-paper);
+    font-size: clamp(0.85rem, 0.82rem + 0.15vw, 0.95rem);
+    font-weight: 600;
+    /* Wrap only between words, so a narrow screen shows the whole command without scrolling. */
+    white-space: pre-wrap;
+    overflow-wrap: normal;
+  }
+  /* A word such as steno-spec must not break at its hyphen. */
+  .word { white-space: nowrap; }
+  .plate code::selection { background: var(--steno-ice); color: var(--steno-navy); }
+  .copy-btn {
+    flex: none;
+    font-family: inherit;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    line-height: 1;
+    color: var(--steno-navy);
+    background: var(--steno-ice-2);
+    border: 0;
+    padding: 0.55rem 0.75rem;
+    cursor: pointer;
+    transition: background-color 120ms ease-out;
+  }
+  .copy-btn:hover { background: var(--steno-paper); }
+  .copy-btn:focus-visible { outline: 2px solid var(--steno-ice); outline-offset: 2px; }
+  @media (pointer: coarse) { .copy-btn { min-height: 44px; min-width: 44px; } }
+  .prompt { margin-top: 0.6rem; }
+  .hint { display: block; font-size: var(--sl-text-xs); font-weight: 600; color: var(--sl-color-gray-3); margin-bottom: 0.25rem; }
+  /* The tabs are cut from the plate: the chosen one is the plate's own navy, joined to it with no edge between. */
+  /* Every prompt sits in the same cell, so the plate keeps the tallest one's height and nothing below moves on a switch. */
+  .prompts.tabbed { margin-top: 0.6rem; display: grid; }
+  .prompts.tabbed .prompt { margin-top: 0; grid-area: 2 / 1; display: grid; }
+  .prompts.tabbed .prompt.off { visibility: hidden; }
+  .prompts.tabbed .hint { display: none; }
+  .tabs { display: flex; flex-wrap: wrap; }
+  .tabs[hidden] { display: none; }
+  .tabs button {
+    font-family: inherit;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    line-height: 1;
+    color: var(--sl-color-gray-2);
+    background: transparent;
+    border: 1px solid var(--sl-color-gray-5);
+    border-bottom: 0;
+    margin: 0 -1px -1px 0;
+    padding: 0.55rem 0.8rem calc(0.55rem + 1px);
+    cursor: pointer;
+    transition: color 120ms ease-out, background-color 120ms ease-out;
+  }
+  .tabs button:hover { color: var(--sl-color-white); }
+  .tabs button[aria-selected='true'] { background: var(--steno-navy); border-color: hsl(214, 52%, 26%); color: var(--steno-paper); position: relative; z-index: 1; }
+  :global(:root:not([data-theme='light'])) .tabs button[aria-selected='true'] { border-color: hsl(205, 60%, 52%); }
+  .tabs button:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 2px; z-index: 2; }
+  @media (pointer: coarse) { .tabs button { min-height: 44px; } }
+  /* A switched prompt types itself in, left to right, in the stepped beat of a stenotype. */
+  .plate code.typed { animation: type-in 260ms steps(14, end); }
+  @keyframes type-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @media (prefers-reduced-motion: reduce) { .plate code.typed { animation: none; } }
+  .next.more { margin-top: 0.75rem; }
+  .next { margin: 0; color: var(--sl-color-gray-2); line-height: 1.6; text-wrap: pretty; }
+  .next a { color: var(--sl-color-text-accent); text-underline-offset: 0.2em; }
+  .next a code { white-space: nowrap; }
+  .demo { margin: 0; }
+  .demo img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid hsl(214, 52%, 26%);
+    box-shadow: 0 24px 48px -16px hsla(214, 68%, 8%, 0.55);
+  }
+  figcaption { margin-top: 0.75rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+  figcaption a { color: var(--sl-color-text-accent); text-underline-offset: 0.2em; white-space: nowrap; }
+  .full { display: block; }
+  .full:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 3px; }
+  /* On wide screens the recording takes more of the row, so its terminal text stays readable. */
+  @media (min-width: 80rem) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); } }
+  /* Side by side, the headline spans both columns and the steps start level with the recording. With the headline
+     on the left alone, that column ran twice the recording's height. */
+  @media (min-width: 50.0625rem) {
+    /* The hero reaches up to 5rem past the column the sections below share, never nearer than 1.5rem to the window. */
+    .hero {
+      grid-template-areas: 'title title' 'sub sub' 'steps demo'; align-items: start; row-gap: 0;
+      margin-inline: calc(-1 * max(0px, min(5rem, (100vw - 100%) / 2 - 1.5rem)));
+    }
+    .copy { display: contents; }
+    h1 { grid-area: title; max-width: 22ch; }
+    .sub { grid-area: sub; }
+    .steps { grid-area: steps; }
+    .demo { grid-area: demo; margin-top: 1.75rem; }
+  }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 50rem) {
+    /* Stacked, the recording follows the subline, so a phone shows what steno does before the steps to install it. */
+    .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'title' 'sub' 'demo' 'steps'; row-gap: 0; padding-top: 1rem; }
+    .copy { display: contents; }
+    h1 { grid-area: title; }
+    .sub { grid-area: sub; }
+    .steps { grid-area: steps; }
+    .demo { grid-area: demo; margin-top: 1.75rem; }
+    /* The headline above already says what the recording shows; on a phone the caption only pushes the steps down. */
+    figcaption { display: none; }
+    .steps li { gap: 0.6rem; }
+    .plate { padding-left: 0.75rem; }
+  }
+</style>

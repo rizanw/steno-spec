@@ -1,0 +1,58 @@
+---
+import { createMarkdownProcessor } from '@astrojs/markdown-remark';
+import { fileURLToPath } from 'node:url';
+import remarkRepoLinks from '../../plugins/remark-repo-links.js';
+import { readFaq } from '../../lib/faq.js';
+
+// Rendered with the same link rewriting as the doc pages, so an answer's link to `agents.md` opens the agents page.
+const docs = import.meta.glob<string>('../../../../docs/faq.md', { query: '?raw', import: 'default', eager: true });
+const faq = readFaq(docs['../../../../docs/faq.md']);
+const root = new URL('../../../../', import.meta.url);
+const md = await createMarkdownProcessor({ remarkPlugins: [[remarkRepoLinks, { root: fileURLToPath(root) }]] });
+const fileURL = new URL('docs/faq.md', root);
+// Each question gets an id from its words, so one answer can be linked to directly.
+const slug = (q: string) => 'faq-' + q.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const entries = await Promise.all(faq.map(async ({ question, answerMd }) => ({ question, id: slug(question), html: (await md.render(answerMd, { fileURL })).code })));
+---
+
+<section class="faq" id="faq" aria-labelledby="faq-title">
+  <h2 id="faq-title">Questions</h2>
+  <div class="list">
+    {entries.map(({ question, id, html }) => (
+      <details open>
+        <summary><h3 id={id}>{question}</h3></summary>
+        <div class="answer" set:html={html} />
+      </details>
+    ))}
+  </div>
+</section>
+
+<style>
+  .faq { padding-block: clamp(2rem, 5vw, 3.5rem) 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); gap: 1.5rem clamp(2rem, 5vw, 4.5rem); align-items: start; }
+  h2 { color: var(--sl-color-white); font-family: var(--steno-display-font); font-size: var(--steno-section-title); line-height: 1.1; letter-spacing: -0.02em; font-weight: 800; margin: 0; }
+  details { border-top: 1px solid var(--sl-color-gray-5); padding-block: 1.1rem; }
+  summary {
+    list-style: none;
+    cursor: pointer;
+    display: grid;
+    grid-template-columns: 0.6rem minmax(0, 1fr);
+    gap: 0.9rem;
+    align-items: baseline;
+  }
+  h3 { margin: 0; color: var(--sl-color-white); font-weight: 700; font-size: var(--sl-text-lg); line-height: 1.4; scroll-margin-top: calc(var(--sl-nav-height, 4rem) + 1rem); }
+  summary::-webkit-details-marker { display: none; }
+  /* A plain square bullet in the muted neutral: lamps keep their meaning of a counted step or a gate. It fills
+     while the answer is open. */
+  summary::before { content: ''; width: 0.6rem; height: 0.6rem; border: 2px solid var(--sl-color-gray-4); transform: translateY(-0.1rem); }
+  details[open] summary::before { background: var(--sl-color-gray-4); }
+  summary:hover::before { border-color: var(--sl-color-accent); }
+  summary:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 4px; }
+  .answer { padding-left: calc(0.6rem + 0.9rem); margin-top: 0.5rem; color: var(--sl-color-gray-2); line-height: 1.65; max-width: 60ch; }
+  .answer :global(p) { margin: 0; text-wrap: pretty; }
+  .answer :global(p + p) { margin-top: 0.75rem; }
+  .answer :global(a) { color: var(--sl-color-text-accent); text-underline-offset: 0.2em; }
+  .answer :global(code) { font-size: 0.9em; background: var(--sl-color-bg-inline-code); padding: 0.1em 0.3em; }
+  /* The title stays in view beside a long list of answers. */
+  @media (min-width: 50rem) { h2 { position: sticky; top: calc(var(--sl-nav-height, 4rem) + 1.5rem); } }
+  @media (max-width: 50rem) { .faq { grid-template-columns: minmax(0, 1fr); } }
+</style>

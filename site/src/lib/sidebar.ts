@@ -1,8 +1,9 @@
 /** The sidebar's groups, in order, each listing its docs by `docs/` file name. A doc is listed here and nowhere else. */
 export const SIDEBAR_GROUPS: { label: string; docs: string[] }[] = [
-  { label: 'Start', docs: ['getting-started', 'concepts'] },
+  { label: 'Start', docs: ['installation', 'setup', 'quickstart'] },
   { label: 'Use', docs: ['agents'] },
   { label: 'Reference', docs: ['cli', 'json-contract'] },
+  { label: 'Learn more', docs: ['concepts'] },
 ];
 
 /** Every doc in sidebar order, ignoring the groups; the landing page links and the not-found page read this list. */

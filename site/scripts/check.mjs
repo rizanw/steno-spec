@@ -19,14 +19,13 @@ const STAGES = ['Requirements', 'Design', 'Tasks', 'Execute'];
 
 let problems;
 try {
-  const gettingStarted = read('docs/getting-started.md');
   const pkg = packageFacts(read('packages/cli/package.json'));
   const sidebar = SIDEBAR_ORDER.map(name => {
     const file = `docs/${name}.md`;
     return { file, url: `/${name}/`, title: readSource(read(file), file).title };
   });
   const expect = {
-    sidebar, install: installCommand(gettingStarted), init: initCommand(gettingStarted), packageName: pkg.name, repo: pkg.repo,
+    sidebar, install: installCommand(read('docs/installation.md')), init: initCommand(read('docs/setup.md')), packageName: pkg.name, repo: pkg.repo,
     agents: supportedAgents(read('docs/agents.md')), stages: STAGES, faqQuestions: readFaq(read('docs/faq.md')).map(f => f.question),
   };
   // One address per line, added at launch and only ever appended to; blank lines and `#` notes are skipped.

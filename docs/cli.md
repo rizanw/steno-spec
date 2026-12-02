@@ -8,7 +8,7 @@ You rarely need to type these yourself. Your coding agent runs them as it works 
 - you want to script steno or run it in CI,
 - something looks wrong and you want to see what the agent sees.
 
-New to steno? Read [Getting started](getting-started.md) first. Terms like *phase*, *gate*, *steering* and *context packet* are explained in [Concepts](concepts.md).
+New to steno? Read [Quickstart](quickstart.md) first. Terms like *phase*, *gate*, *steering* and *context packet* are explained in [Concepts](concepts.md).
 
 ## The usual flow at a glance
 
@@ -182,7 +182,7 @@ A spec is a folder in `.steno/specs/<slug>/` holding the requirements, design an
 Starts a new **gated** spec, where you approve each document before the next one begins. It writes `requirements.md` (or `bugfix.md`) and `spec.yaml`, the file where steno tracks the spec's phase.
 
 ```bash
-steno new wallet-owner-filter
+steno new password-reset
 steno new fix-login-timeout --bugfix
 ```
 

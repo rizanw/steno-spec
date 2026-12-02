@@ -1,9 +1,10 @@
 // Product facts the landing page shows, read from the docs and the CLI's package.json at build time, so the page
-// cannot drift from the getting-started page or the published package. Each reader throws naming its file.
+// cannot drift from the installation and setup pages or the published package. Each reader throws naming its file.
 
 export interface PackageFacts { name: string; description: string; license: string; repo: string }
 
-const GETTING_STARTED = 'docs/getting-started.md';
+const INSTALLATION = 'docs/installation.md';
+const SETUP = 'docs/setup.md';
 const lines = (md: string) => md.replace(/\r\n?/g, '\n').split('\n').map(l => l.trim());
 
 /** The first line that is a command starting with `prefix`; prose that mentions the command does not count. */
@@ -11,17 +12,17 @@ function firstCommand(md: string, prefix: string): string | undefined {
   return lines(md).find(l => l === prefix || l.startsWith(prefix + ' '));
 }
 
-/** The first `npm install -g` line of the getting-started doc. */
-export function installCommand(gettingStartedMd: string): string {
-  const cmd = firstCommand(gettingStartedMd, 'npm install -g');
-  if (!cmd) throw new Error(`${GETTING_STARTED}: no "npm install -g" line to take the install command from`);
+/** The first `npm install -g` line of the installation doc. */
+export function installCommand(installationMd: string): string {
+  const cmd = firstCommand(installationMd, 'npm install -g');
+  if (!cmd) throw new Error(`${INSTALLATION}: no "npm install -g" line to take the install command from`);
   return cmd;
 }
 
-/** The first `steno init` line of the getting-started doc. */
-export function initCommand(gettingStartedMd: string): string {
-  const cmd = firstCommand(gettingStartedMd, 'steno init');
-  if (!cmd) throw new Error(`${GETTING_STARTED}: no "steno init" line to take the setup command from`);
+/** The first `steno init` line of the setup doc. */
+export function initCommand(setupMd: string): string {
+  const cmd = firstCommand(setupMd, 'steno init');
+  if (!cmd) throw new Error(`${SETUP}: no "steno init" line to take the setup command from`);
   return cmd;
 }
 
@@ -62,10 +63,10 @@ export function packageFacts(pkgJson: string): PackageFacts {
 export const installedPackage = (cmd: string): string =>
   (cmd.split(/\s+/).slice(3).filter(w => !w.startsWith('-')).pop() ?? '').replace(/(.)@[^/]*$/, '$1');
 
-/** Fails when the getting-started install command installs a package other than the one package.json names. */
+/** Fails when the documented install command installs a package other than the one package.json names. */
 export function checkInstallPackage(cmd: string, pkg: PackageFacts): void {
   const installed = installedPackage(cmd);
   if (installed !== pkg.name) {
-    throw new Error(`${GETTING_STARTED} installs "${installed}" but packages/cli/package.json is named "${pkg.name}"; make them match`);
+    throw new Error(`${INSTALLATION} installs "${installed}" but packages/cli/package.json is named "${pkg.name}"; make them match`);
   }
 }

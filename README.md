@@ -23,7 +23,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="examples/link-shortener/TUTORIAL.md">Tutorial</a> ·
-  <a href="docs/getting-started.md">Getting started</a> ·
+  <a href="docs/quickstart.md">Quickstart</a> ·
   <a href="docs/concepts.md">Concepts</a> ·
   <a href="docs/cli.md">CLI reference</a> ·
   <a href="docs/agents.md">Agents &amp; integrations</a> ·
@@ -135,7 +135,7 @@ You can name any of `claude, codex, opencode, antigravity, cursor, copilot, gemi
 ```
 
 The [tutorial](examples/link-shortener/TUTORIAL.md) builds a feature on the example project in about
-half an hour. [Getting started](docs/getting-started.md) walks through every step, including quick
+half an hour. [Quickstart](docs/quickstart.md) walks through every step, including quick
 mode, bugfix specs and brainstorming.
 
 ## The workflow
@@ -217,7 +217,9 @@ grows, so what you build today keeps working.
 ## Docs
 
 - [Tutorial](examples/link-shortener/TUTORIAL.md): build a feature on the example project
-- [Getting started](docs/getting-started.md): install, a first spec from start to finish, quick mode, bugfixes
+- [Installation](docs/installation.md): the CLI, and the VS Code, Paseo and Orca plugins
+- [Set up your project](docs/setup.md): `steno init` and steering
+- [Quickstart](docs/quickstart.md): a first spec from start to finish, quick mode, bugfixes
 - [Concepts](docs/concepts.md): phases and gates, IDs, EARS, lint rules, context packets, steering
 - [CLI reference](docs/cli.md): every command and flag
 - [Agents & integrations](docs/agents.md): supported agents, VS Code, Paseo, Orca, EGM, coming from Kiro

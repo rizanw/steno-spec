@@ -1,92 +1,14 @@
-# Getting started
+# Quickstart
 
 This walks one feature from idea to finished tasks. It takes about as long as the feature itself:
-steno adds gates and checks, not ceremony.
+steno adds gates and checks, not ceremony. It assumes steno is [installed](installation.md) and your project is [set up](setup.md).
 
-## 1. Install
-
-Install the CLI from npm (Node ≥ 22). The package is `steno-spec` and the command is `steno`:
-
-```bash
-npm install -g steno-spec
-```
-
-To build from source instead, see [Contributing](../CONTRIBUTING.md).
-
-If you use VS Code, the [extension](../packages/vscode/README.md) adds a sidebar with every spec, its lint findings and its approvals. It is optional, and it carries its own copy of steno:
-
-```bash
-code --install-extension rzndwb.steno-vscode
-```
-
-If you use [Paseo](https://paseo.sh), the [plugin](../packages/paseo/README.md) adds a steno panel to each workspace with the same views and approvals. It also carries its own copy of steno, but the agents it hands work to run the CLI above, so install both where the Paseo daemon runs:
-
-```bash
-paseo plugin install npm:steno-paseo
-```
-
-If you use [Orca](https://github.com/stablyai/orca), the [plugin](../packages/orca/README.md) adds a steno panel to the right sidebar for the worktree you have focused, with the same views and approvals. It carries its own copy of steno too, and the agents it starts run the CLI above from Orca's `PATH`. Each Orca command asks for your approval once:
-
-```bash
-orca plugin catalog add rizanw/steno-spec
-orca plugin install rizanw.steno
-```
-
-Check it:
-
-```bash
-steno --version
-```
-
-## 2. Set up your project
-
-In the root of the project you want to spec:
-
-```bash
-steno init --agent claude,codex,opencode
-```
-
-```text
-initialised ./.steno
-skills (7): steno-brainstorm, steno-design, steno-review, steno-run, steno-spec, steno-steer, steno-tasks
-  claude      .claude/skills
-  codex       .agents/skills
-  opencode    .agents/skills
-reviewers (6) for claude: .claude/agents/steno-reviewer-*.md
-next: ask your agent to "generate steering" (steno-steer), then: steno new <feature-slug>
-```
-
-What you get:
-
-```text
-.steno/
-  config.yaml        specsDir, steeringDir, ctxBudget, steeringBudget, reviewer, agents
-  specs/             one folder per spec
-  steering/          optional project context (see Concepts)
-.agents/skills/      the seven steno-* skills (canonical copy)
-.claude/skills/      symlinks to .agents/skills (one folder per non-native agent)
-.claude/agents/      steno's reviewers as read-only sub-agents (Claude Code only)
-AGENTS.md            a short block telling any agent how to read specs cheaply
-```
-
-Use `--copy` instead of symlinks if your tooling or OS does not follow them, and `--no-agents-md` to leave `AGENTS.md` alone. Re-running `init` is safe: it refreshes the skills and keeps your config.
-
-Commit `.steno/`, `.agents/` and the agent skill folders so your team gets the same skills.
-
-## 3. Generate steering (once per project)
-
-```text
-> generate steering
-```
-
-The `steno-steer` skill runs `steno steer scan`, which fingerprints the repo at zero tokens and suggests files: `product.md`, `tech.md`, `structure.md`, and topic files the repo shows evidence for, such as `database.md` when it finds an ORM or a migrations folder. The agent fills each file with facts from the few files the scan names, then runs `steno steer lint`. From then on every spec and task packet starts from those facts. Skip this on a toy project; `steno new` reminds you.
-
-## 4. Ask for a spec
+## 1. Ask for a spec
 
 Open your agent in the project and describe the feature in a sentence or two:
 
 ```text
-> start a spec for wallet owner filtering: household members should be able to narrow the wallet dropdown by owner and see owner-scoped totals
+> start a spec for password reset: a user who forgets their password gets an emailed link that lets them set a new one
 ```
 
 The `steno-spec` skill takes it from there:
@@ -105,7 +27,7 @@ steno status
 ```
 
 ```text
-wallet-owner-filter — Wallet owner filter  [feature, gated]
+password-reset — Password reset  [feature, gated]
 phase: requirements   approved: none
 R 1 (3 criteria)   D 0 sections   T 0/0 done
 lint: 0 errors, 1 warnings
@@ -115,7 +37,7 @@ next: run the steno-spec skill (tell your agent: "write the requirements for <sl
 
 In VS Code the same facts are in the steno sidebar: each spec with its phase or the tasks left, and each lint finding on its line. In Paseo they are in the steno tab of the workspace's Explorer, and in Orca in the steno panel of the right sidebar.
 
-## 5. Approve, design, approve, plan
+## 2. Approve, design, approve, plan
 
 Each phase ends at a gate you control. Say "approved" (or run the command yourself, or click **Approve** on the document in VS Code, Paseo or Orca) and the agent moves on:
 
@@ -134,10 +56,10 @@ steno trace
 ```
 
 ```text
-R1    Filter wallets by owner        crit 3  design D-owner-filter  tasks T1.1,T1.2 (0/2 done)
+R1    Reset a password by email      crit 3  design D-reset-flow  tasks T1.1,T1.2 (0/2 done)
 ```
 
-## 6. Build, one task at a time
+## 3. Build, one task at a time
 
 ```text
 > do the next task
@@ -146,7 +68,7 @@ R1    Filter wallets by owner        crit 3  design D-owner-filter  tasks T1.1,T
 `steno-run` loops over:
 
 ```bash
-steno next          # [ ]  T1.1 Add OwnerFilter component
+steno next          # [ ]  T1.1 Add the reset request endpoint
 steno ctx T1.1      # the packet: criteria, terms, design section, likely files
 # … implement and test …
 steno done T1.1     # ticks the box, completes parents, prints the next task
@@ -156,7 +78,7 @@ The agent works from the packet, not from the spec files. If the packet trims so
 
 Say "continue the spec" to keep going, or stop after any task. When the last task is done the spec moves to `done`.
 
-## 7. Review (optional, any phase)
+## 4. Review (optional, any phase)
 
 ```text
 > review the design
@@ -181,21 +103,21 @@ steno quick fix-date-picker
 **Bugfix spec.** `bugfix.md` replaces `requirements.md`, with Current, Expected and Unchanged Behavior sections so the fix does not break what works today:
 
 ```text
-> bugfix spec for totals showing the wrong currency
+> bugfix spec for search returning duplicate results
 ```
 
 ```bash
-steno new wrong-currency --bugfix
+steno new duplicate-search-results --bugfix
 ```
 
 **Brief first.** For an idea that is not scoped yet. `steno-brainstorm` stress-tests it (through EGM's `egm-brainstorm` if you ask for it) and saves the agreed direction as `brief.md`:
 
 ```text
-> brainstorm shared budgets before we write requirements
+> brainstorm team workspaces before we write requirements
 ```
 
 ```bash
-steno new shared-budgets --brief
+steno new team-workspaces --brief
 ```
 
 ## Next

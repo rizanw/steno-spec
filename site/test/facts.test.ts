@@ -18,9 +18,9 @@ describe('installCommand and initCommand', () => {
     expect(initCommand(GUIDE)).toBe('steno init --agent claude');
   });
 
-  it('fail naming the getting-started doc when a command is missing', () => {
-    expect(() => installCommand('# Getting started\n\nNo commands.')).toThrow('docs/getting-started.md');
-    expect(() => initCommand('# Getting started\n\n```bash\nnpm install -g steno-spec\n```')).toThrow('docs/getting-started.md');
+  it('fail naming the doc the command should be in when it is missing', () => {
+    expect(() => installCommand('# Installation\n\nNo commands.')).toThrow('docs/installation.md');
+    expect(() => initCommand('# Set up your project\n\n```bash\nnpm install -g steno-spec\n```')).toThrow('docs/setup.md');
   });
 });
 
@@ -70,10 +70,9 @@ describe('checkInstallPackage', () => {
 
 describe('the repository sources', () => {
   it('give an install command for the published package, a setup command and agents', () => {
-    const guide = read('docs/getting-started.md');
     const facts = packageFacts(read('packages/cli/package.json'));
-    expect(() => checkInstallPackage(installCommand(guide), facts)).not.toThrow();
-    expect(initCommand(guide)).toMatch(/^steno init/);
+    expect(() => checkInstallPackage(installCommand(read('docs/installation.md')), facts)).not.toThrow();
+    expect(initCommand(read('docs/setup.md'))).toMatch(/^steno init/);
     expect(supportedAgents(read('docs/agents.md'))).toContain('Claude Code');
     expect(facts.repo).toMatch(/^https:\/\/github\.com\/[^/]+\/[^/.]+$/);
   });

@@ -7,6 +7,7 @@ import {
   findSection, describeTask, kindOf, normTaskId, normReqId, loadSteering, estimateTokens, probe, isGreenfield, requirementsFile, nextReviewRound, saveReviewLog, saveReviewSnapshot,reviewRoundSection, reviewDecisions, reviewSize, reviewGrew, MAX_REVIEW_ROUNDS, type ReviewStage, type Spec, type SpecState, type Request, type LintIssue, type Steering, StenoError,
 } from '@steno/core';
 import { ctxFromOpts, resolveSpec, project, out, fmtIssues, fail, type Ctx } from '../io.js';
+import { DESIGN_SKILL_HELP } from '../help.js';
 
 /** The usable Spec a command works on; `check` refuses an Unusable one for every kind but `lint`. */
 function useSpec(ctx: Ctx, req: Request): Spec {
@@ -172,6 +173,7 @@ export function register(program: Command): void {
 
   program.command('scaffold [spec]')
     .description("write the current phase's artifact skeleton if it is missing (the phase skill runs this first); idempotent")
+    .addHelpText('after', DESIGN_SKILL_HELP)
     .action((name) => {
       const ctx = g();
       const spec = useSpec(ctx, { kind: 'read', spec: name });

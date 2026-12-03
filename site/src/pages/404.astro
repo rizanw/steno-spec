@@ -1,0 +1,41 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import faqDoc from '../../../docs/faq.md?raw';
+import { docLinks } from '../lib/landing-facts.js';
+import { readSource } from '../lib/source.js';
+
+// GitHub Pages serves this file for any address it has no page for. It lists the same docs as the sidebar, in its
+// order, so a visitor who followed an old link can find where the page went; search engines should not index it.
+// The FAQ has no page of its own, only a section of the landing page, so it is listed after the docs.
+const head = [{ tag: 'meta' as const, attrs: { name: 'robots', content: 'noindex' } }];
+const links = [...docLinks, { title: readSource(faqDoc, 'docs/faq.md').title, href: '/#faq' }];
+---
+
+<StarlightPage frontmatter={{ title: 'Page not found', template: 'splash', pagefind: false, head }} hasSidebar={false}>
+  <div class="not-content lost">
+    <p class="lede">There is no page at this address. It may have moved, or the link may be mistyped.</p>
+    <a class="go home" href="/">steno home</a>
+    <nav aria-labelledby="docs-title">
+      <h2 id="docs-title">Read the docs</h2>
+      <ul style={`--rows: ${Math.ceil(links.length / 2)}`}>
+        {links.map(({ title, href }) => <li><a class="go" href={href}>{title}</a></li>)}
+      </ul>
+    </nav>
+  </div>
+</StarlightPage>
+
+<style>
+  .lost { max-width: 40rem; padding-block: 0 clamp(2rem, 5vw, 3.5rem); display: grid; gap: 1.5rem; justify-items: start; }
+  .lede { margin: 0; color: var(--sl-color-gray-2); font-size: var(--sl-text-lg); line-height: 1.6; text-wrap: pretty; }
+  a { color: var(--sl-color-white); font-weight: 700; font-size: var(--sl-text-lg); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+  /* The way back home is the default exit, so it takes the accent; the docs stay heading ink like the landing list. */
+  .home { color: var(--sl-color-text-accent); }
+  nav { width: 100%; padding-top: 0.5rem; }
+  h2 { margin: 0 0 1rem; color: var(--sl-color-white); font-family: var(--steno-display-font); font-size: var(--sl-text-xl); font-weight: 800; letter-spacing: -0.01em; }
+  /* Filled down each column, so either column reads in sidebar order. */
+  ul { list-style: none; padding: 0; margin: 0; display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 2.5rem; }
+  li { margin: 0; }
+  @media (max-width: 30rem) { ul { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: minmax(0, 1fr); } }
+  @media (pointer: coarse) { .lost a { display: inline-block; padding-block: 0.6rem; } ul { row-gap: 0; } }
+</style>

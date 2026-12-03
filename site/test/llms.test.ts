@@ -32,11 +32,14 @@ describe('llmsShort', () => {
 });
 
 describe('llmsFull', () => {
-  it('holds every page text, then every question and answer', () => {
-    const pages = [{ title: 'CLI', url: 'https://example.com/cli/', description: 'd', markdown: 'Run `steno next`.' }];
-    const out = llmsFull(pages, [{ question: 'Why?', answerMd: 'Because.' }]);
+  it('holds every page text under its title and address, in the order given', () => {
+    const pages = [
+      { title: 'CLI', url: 'https://example.com/cli/', description: 'd', markdown: 'Run `steno next`.' },
+      { title: 'FAQ', url: 'https://example.com/faq/', description: 'd', markdown: '## Why?\n\nBecause.' },
+    ];
+    const out = llmsFull(pages);
     expect(out).toContain('# CLI\n\nSource: https://example.com/cli/\n\nRun `steno next`.');
-    expect(out).toContain('## Why?\n\nBecause.');
+    expect(out).toContain('# FAQ\n\nSource: https://example.com/faq/\n\n## Why?\n\nBecause.');
     expect(out.indexOf('Run `steno next`.')).toBeLessThan(out.indexOf('## Why?'));
   });
 });

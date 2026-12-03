@@ -61,11 +61,7 @@ export function rewriteMarkdown(md: string, from: string, env: LinkEnv): string 
   return out.join('\n');
 }
 
-/**
- * Site addresses of the docs that have one: each doc page at `/<name>/`, and `faq.md` as the FAQ section of the
- * landing page.
- */
+/** Site addresses of the docs: each doc page at `/<name>/`. */
 export function docPages(docFiles: string[]): Map<string, string> {
-  const special: Record<string, string> = { 'faq.md': '/#faq' };
-  return new Map(docFiles.filter(f => f.endsWith('.md')).map(f => [`docs/${f}`, special[f] ?? `/${f.slice(0, -3)}/`]));
+  return new Map(docFiles.filter(f => f.endsWith('.md')).map(f => [`docs/${f}`, `/${f.slice(0, -3)}/`]));
 }

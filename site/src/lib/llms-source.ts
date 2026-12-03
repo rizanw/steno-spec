@@ -1,10 +1,7 @@
-// What both AI summary files are built from: the same docs collection the pages render and the same FAQ the
-// landing page shows, read in the same build, with links rewritten as on the pages.
+// What both AI summary files are built from: the same docs collection the pages render, read in the same build,
+// with links rewritten as on the pages.
 import { getCollection } from 'astro:content';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { repoLinkEnv } from '../plugins/remark-repo-links.js';
-import { readFaq } from './faq.js';
 import { pkg } from './landing-facts.js';
 import { rewriteMarkdown } from './links.js';
 import type { Page, SiteInfo } from './llms.js';
@@ -17,7 +14,7 @@ const ROOT = __STENO_ROOT__;
 // Site addresses such as `/cli/` become full URLs, since an assistant reads the file away from the site.
 const absolute = (md: string, site: URL) => md.replace(/\]\((\/[^)\s]*)/g, (_, p: string) => `](${new URL(p, site).href}`);
 
-export async function llmsSource(site: URL): Promise<{ info: SiteInfo; pages: Page[]; faq: { question: string; answerMd: string }[] }> {
+export async function llmsSource(site: URL): Promise<{ info: SiteInfo; pages: Page[] }> {
   const env = repoLinkEnv(ROOT);
   const entries = await getCollection('docs');
   // Sidebar order first, so the files read like the navigation; any other doc follows by name.
@@ -29,7 +26,5 @@ export async function llmsSource(site: URL): Promise<{ info: SiteInfo; pages: Pa
     description: e.data.description ?? '',
     markdown: absolute(rewriteMarkdown(e.body ?? '', `docs/${e.id}.md`, env), site),
   }));
-  const faq = readFaq(readFileSync(join(ROOT, 'docs', 'faq.md'), 'utf8'))
-    .map(f => ({ question: f.question, answerMd: absolute(rewriteMarkdown(f.answerMd, 'docs/faq.md', env), site) }));
-  return { info: { title: 'steno', description: pkg.description, url: site.href }, pages, faq };
+  return { info: { title: 'steno', description: pkg.description, url: site.href }, pages };
 }

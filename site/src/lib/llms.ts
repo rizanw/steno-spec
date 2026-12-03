@@ -1,5 +1,5 @@
 // The two plain-text files AI assistants look for at the site root (the llms.txt convention): a short one listing
-// the doc pages, and a full one holding their text and the FAQ, so an assistant can read the docs in one request.
+// the doc pages, and a full one holding their text, so an assistant can read the docs in one request.
 
 export interface Page { title: string; url: string; description: string; markdown: string }
 export interface SiteInfo { title: string; description: string; url: string }
@@ -15,9 +15,7 @@ export function llmsShort(site: SiteInfo, pages: Page[]): string {
   return [`# ${oneLine(site.title)}`, '', `> ${oneLine(site.description)}`, '', `Site: ${site.url}`, '', '## Docs', '', ...lines, ''].join('\n');
 }
 
-/** Every page's full text under its own title and address, then the FAQ with each question as a heading. */
-export function llmsFull(pages: Page[], faq: { question: string; answerMd: string }[]): string {
-  const page = (p: Page) => `# ${oneLine(p.title)}\n\nSource: ${p.url}\n\n${p.markdown.trim()}\n`;
-  const qa = faq.map(f => `## ${oneLine(f.question)}\n\n${f.answerMd.trim()}\n`);
-  return [...pages.map(page), ['# Questions', '', ...qa].join('\n')].join('\n');
+/** Every page's full text under its own title and address. */
+export function llmsFull(pages: Page[]): string {
+  return pages.map(p => `# ${oneLine(p.title)}\n\nSource: ${p.url}\n\n${p.markdown.trim()}\n`).join('\n');
 }

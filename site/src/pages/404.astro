@@ -1,14 +1,11 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
-import faqDoc from '../../../docs/faq.md?raw';
 import { docLinks } from '../lib/landing-facts.js';
-import { readSource } from '../lib/source.js';
 
 // GitHub Pages serves this file for any address it has no page for. It lists the same docs as the sidebar, in its
 // order, so a visitor who followed an old link can find where the page went; search engines should not index it.
-// The FAQ has no page of its own, only a section of the landing page, so it is listed after the docs.
 const head = [{ tag: 'meta' as const, attrs: { name: 'robots', content: 'noindex' } }];
-const links = [...docLinks, { title: readSource(faqDoc, 'docs/faq.md').title, href: '/#faq' }];
+const links = docLinks;
 ---
 
 <StarlightPage frontmatter={{ title: 'Page not found', template: 'splash', pagefind: false, head }} hasSidebar={false}>

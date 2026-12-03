@@ -1,5 +1,5 @@
 // The FAQ on the landing page comes from docs/faq.md: each `## ` heading is a question, and the Markdown up to the
-// next one is its answer. The title and intro above the first question stay on GitHub only.
+// next one is its answer. The title and intro above the first question show only on the FAQ's own page.
 
 export interface FaqEntry { question: string; answerMd: string }
 

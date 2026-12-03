@@ -8,7 +8,11 @@ describe('unlisted', () => {
     expect(unlisted(['cli.md', 'getting-started.md', 'recipes.md'], order)).toEqual(['recipes.md']);
   });
 
-  it('passes when every doc but the FAQ is listed', () => {
-    expect(unlisted(['cli.md', 'faq.md', 'getting-started.md', 'notes.txt'], order)).toEqual([]);
+  it('names the FAQ too, since it has a page of its own', () => {
+    expect(unlisted(['cli.md', 'faq.md', 'getting-started.md'], order)).toEqual(['faq.md']);
+  });
+
+  it('passes when every doc is listed', () => {
+    expect(unlisted(['cli.md', 'getting-started.md', 'notes.txt'], order)).toEqual([]);
   });
 });

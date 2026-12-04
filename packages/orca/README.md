@@ -158,7 +158,8 @@ orca plugin logs rizanw.steno
 - [Quickstart](https://github.com/rizanw/steno-spec/blob/main/docs/quickstart.md): a first spec from start to finish, quick mode, bugfixes
 - [Concepts](https://github.com/rizanw/steno-spec/blob/main/docs/concepts.md): phases and gates, IDs, EARS, lint rules, context packets, steering
 - [CLI reference](https://github.com/rizanw/steno-spec/blob/main/docs/cli.md): every command and flag
-- [Agents & integrations](https://github.com/rizanw/steno-spec/blob/main/docs/agents.md): supported agents and reviewers
+- [Agents](https://github.com/rizanw/steno-spec/blob/main/docs/agents.md): supported agents
+- [EGM reviews](https://github.com/rizanw/steno-spec/blob/main/docs/egm.md): reviewing through EGM
 - [Contributing](https://github.com/rizanw/steno-spec/blob/main/CONTRIBUTING.md#the-orca-plugin): build the plugin from source, release it and check it by hand
 
 ## License

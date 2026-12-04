@@ -1,7 +1,7 @@
 /** The sidebar's groups, in order, each listing its docs by `docs/` file name. A doc is listed here and nowhere else. */
 export const SIDEBAR_GROUPS: { label: string; docs: string[] }[] = [
   { label: 'Start', docs: ['installation', 'setup', 'quickstart'] },
-  { label: 'Use', docs: ['agents'] },
+  { label: 'Integrations', docs: ['agents', 'plugins', 'egm', 'kiro'] },
   { label: 'Reference', docs: ['cli', 'json-contract'] },
   { label: 'Learn more', docs: ['concepts', 'faq'] },
 ];

@@ -154,7 +154,9 @@ work to an agent, choosing the agent and setting up steno wait until you trust t
 - [Quickstart](https://github.com/rizanw/steno-spec/blob/main/docs/quickstart.md): a first spec from start to finish, quick mode, bugfixes
 - [Concepts](https://github.com/rizanw/steno-spec/blob/main/docs/concepts.md): phases and gates, IDs, EARS, lint rules, context packets, steering
 - [CLI reference](https://github.com/rizanw/steno-spec/blob/main/docs/cli.md): every command and flag
-- [Agents & integrations](https://github.com/rizanw/steno-spec/blob/main/docs/agents.md): supported agents, EGM, coming from Kiro
+- [Agents](https://github.com/rizanw/steno-spec/blob/main/docs/agents.md): supported agents
+- [EGM reviews](https://github.com/rizanw/steno-spec/blob/main/docs/egm.md): reviewing through EGM
+- [Coming from Kiro](https://github.com/rizanw/steno-spec/blob/main/docs/kiro.md): using steno on Kiro's specs
 - [JSON contract](https://github.com/rizanw/steno-spec/blob/main/docs/json-contract.md): what the bundled language server returns
 
 ## License

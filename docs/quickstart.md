@@ -84,7 +84,7 @@ Say "continue the spec" to keep going, or stop after any task. When the last tas
 > review the design
 ```
 
-`steno-review` runs `steno review --stage design`, which writes a packet to `.steno/specs/<slug>/reviews/` containing only the document, the requirements outline, the trace, and the source files the design references. A reviewer with no conversation history reads that and nothing else. steno starts its own read-only reviewer personas. With `reviewer: egm` and [EGM](agents.md#egm-elephant-goldfish-model) installed, the review runs through `egm-review` instead. If the harness cannot spawn a sub-agent, the skill stops and says so rather than reviewing with a polluted context.
+`steno-review` runs `steno review --stage design`, which writes a packet to `.steno/specs/<slug>/reviews/` containing only the document, the requirements outline, the trace, and the source files the design references. A reviewer with no conversation history reads that and nothing else. steno starts its own read-only reviewer personas. With `reviewer: egm` and [EGM](egm.md) installed, the review runs through `egm-review` instead. If the harness cannot spawn a sub-agent, the skill stops and says so rather than reviewing with a polluted context.
 
 After shipping, `steno review --stage drift` builds a packet for checking the code against the spec.
 
@@ -125,7 +125,10 @@ steno new team-workspaces --brief
 - [Tutorial](../examples/link-shortener/TUTORIAL.md): build a feature on the example project, with a finished spec to compare against
 - [Concepts](concepts.md): what the IDs, lint rules and packets are doing
 - [CLI reference](cli.md): every command and flag
-- [Agents & integrations](agents.md): other agents, VS Code, Paseo, Orca, EGM, coming from Kiro
+- [Agents](agents.md): every supported agent, and handing a skill to one
+- [Extensions & plugins](plugins.md): VS Code, Paseo and Orca
+- [EGM reviews](egm.md): reviewing and brainstorming through EGM
+- [Coming from Kiro](kiro.md): using steno on Kiro's specs
 - [VS Code extension](../packages/vscode/README.md): the sidebar, approvals, handing work to your agent
 - [Paseo plugin](../packages/paseo/README.md): the steno panel in Paseo, approvals, handing work to an agent
 - [Orca plugin](../packages/orca/README.md): the steno panel in Orca, approvals, handing work to an agent

@@ -26,7 +26,7 @@
   <a href="docs/quickstart.md">Quickstart</a> ·
   <a href="docs/concepts.md">Concepts</a> ·
   <a href="docs/cli.md">CLI reference</a> ·
-  <a href="docs/agents.md">Agents &amp; integrations</a> ·
+  <a href="docs/agents.md">Agents</a> ·
   <a href="packages/vscode/README.md">VS Code extension</a> ·
   <a href="packages/paseo/README.md">Paseo plugin</a> ·
   <a href="packages/orca/README.md">Orca plugin</a>
@@ -222,7 +222,10 @@ grows, so what you build today keeps working.
 - [Quickstart](docs/quickstart.md): a first spec from start to finish, quick mode, bugfixes
 - [Concepts](docs/concepts.md): phases and gates, IDs, EARS, lint rules, context packets, steering
 - [CLI reference](docs/cli.md): every command and flag
-- [Agents & integrations](docs/agents.md): supported agents, VS Code, Paseo, Orca, EGM, coming from Kiro
+- [Agents](docs/agents.md): supported agents, handing a skill to one, adding an agent
+- [Extensions & plugins](docs/plugins.md): VS Code, Paseo and Orca, and building another integration
+- [EGM reviews](docs/egm.md): reviewing and brainstorming through EGM
+- [Coming from Kiro](docs/kiro.md): sharing Kiro's spec folders or importing a copy
 - [VS Code extension](packages/vscode/README.md): the sidebar, approvals, handing work to your agent
 - [Paseo plugin](packages/paseo/README.md): the steno panel in Paseo, approvals, handing work to an agent
 - [Orca plugin](packages/orca/README.md): the steno panel in Orca, approvals, handing work to an agent

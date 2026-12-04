@@ -4,7 +4,7 @@ Short answers to the questions people ask before they try steno. Each one links 
 
 ## Which coding agents does steno work with?
 
-`steno init --agent` installs the skills for Claude Code, OpenAI Codex, OpenCode, Google Antigravity, Cursor, GitHub Copilot, Gemini CLI and Kiro. Claude Code and Codex get the most testing. For any other agent, `steno init` adds a block to `AGENTS.md`, which most agents read. See [Agents & integrations](agents.md).
+`steno init --agent` installs the skills for Claude Code, OpenAI Codex, OpenCode, Google Antigravity, Cursor, GitHub Copilot, Gemini CLI and Kiro. Claude Code and Codex get the most testing. For any other agent, `steno init` adds a block to `AGENTS.md`, which most agents read. See [Agents](agents.md).
 
 ## Does steno call a model?
 
@@ -20,11 +20,11 @@ In a gated spec (`steno new`), yes. Requirements, design and tasks each need `st
 
 ## Do I need VS Code?
 
-No. The CLI runs in any terminal and the skills run in your agent. The [VS Code extension](agents.md#vs-code) and the [Paseo](agents.md#paseo) and [Orca](agents.md#orca) plugins are optional. Each one shows every spec with its lint findings and approvals. The extension is also on Open VSX, so it installs in Cursor, Windsurf and VSCodium.
+No. The CLI runs in any terminal and the skills run in your agent. The [VS Code extension](plugins.md#vs-code) and the [Paseo](plugins.md#paseo) and [Orca](plugins.md#orca) plugins are optional. Each one shows every spec with its lint findings and approvals. The extension is also on Open VSX, so it installs in Cursor, Windsurf and VSCodium.
 
 ## I already use Kiro. Can I keep my specs?
 
-Yes. steno reads Kiro's spec files as they are, and its steering files use Kiro's frontmatter. It adds a `spec.yaml` beside them to track the phase. You can point steno at `.kiro/specs` and `.kiro/steering` so both tools work on the same files. See [Coming from Kiro](agents.md#coming-from-kiro).
+Yes. steno reads Kiro's spec files as they are, and its steering files use Kiro's frontmatter. It adds a `spec.yaml` beside them to track the phase. You can point steno at `.kiro/specs` and `.kiro/steering` so both tools work on the same files. See [Coming from Kiro](kiro.md).
 
 ## How is steno different from Kiro or Spec Kit?
 

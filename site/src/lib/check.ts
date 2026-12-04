@@ -1,0 +1,172 @@
+// Checks a finished build in `site/dist` for what must never go live: links to pages that were not built, pages a
+// search engine cannot describe, an address published earlier that no longer exists, and pages that dropped a fact
+// the sources hold. It only reads files; the build runs before it.
+//
+// `scripts/check.mjs` loads this file with Node's own type stripping, so it imports nothing but Node built-ins.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, posix, sep } from 'node:path';
+
+export interface Problem { target: string; cause: string }
+export interface SidebarPage { file: string; url: string; title: string }
+/** What the sources say the site must show, read by the same parsers the build uses. */
+export interface SiteFacts {
+  sidebar: SidebarPage[]; install: string; init: string; packageName: string; repo: string;
+  agents: string[]; stages: string[]; faqQuestions: string[];
+}
+
+interface Built { url: string; text: string; hrefs: string[]; title: string; meta: Map<string, string>; canonical: string }
+
+const SCHEME = /^([a-z][a-z0-9+.-]*:|\/\/)/i;
+const NOT_FOUND = '/404.html';
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const decode = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
+  e[0] !== '#' ? ENTITIES[e.toLowerCase()] ?? m : String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))));
+const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+function attrs(tag: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const m of tag.matchAll(/([^\s=<>/"']+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) out.set(m[1].toLowerCase(), decode(m[2] ?? m[3] ?? m[4]));
+  return out;
+}
+
+/** Every file under `dir`, as site paths such as `cli/index.html`. */
+function files(dir: string, base = ''): string[] {
+  return readdirSync(join(dir, base), { withFileTypes: true }).flatMap(d =>
+    d.isDirectory() ? files(dir, posix.join(base, d.name)) : [posix.join(base, d.name)]);
+}
+
+/** The address a built file is served at: `cli/index.html` is `/cli/`, `404.html` stays `/404.html`. */
+const urlOf = (file: string) => '/' + file.replace(/(^|\/)index\.html$/, '$1');
+
+function parse(url: string, raw: string): Built {
+  // Script and style bodies can hold markup in strings; it is not part of the page.
+  const html = raw.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  const tags = [...html.matchAll(/<([a-z][a-z0-9-]*)\b[^>]*>/gi)].map(m => ({ name: m[1].toLowerCase(), attrs: attrs(m[0]) }));
+  const meta = new Map<string, string>();
+  for (const t of tags) {
+    const key = t.name === 'meta' ? t.attrs.get('name') ?? t.attrs.get('property') : undefined;
+    if (key && !meta.has(key)) meta.set(key, squash(t.attrs.get('content') ?? ''));
+  }
+  const canonical = tags.find(t => t.name === 'link' && t.attrs.get('rel')?.split(/\s+/).includes('canonical'))?.attrs.get('href') ?? '';
+  const title = squash(decode(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? ''));
+  const body = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? html;
+  const text = squash(decode(body.replace(/<[^>]*>/g, ' ')));
+  const hrefs = tags.map(t => t.attrs.get('href')).filter((h): h is string => h !== undefined);
+  return { url, text, hrefs, title, meta, canonical: canonical.trim() };
+}
+
+/**
+ * The built file an address on the site serves, or undefined when there is none. `from` is the page the link sits on,
+ * for relative links. A link to another site, or to an anchor on the same page, is not looked up and gives null.
+ */
+export function resolveAddress(distDir: string, href: string, from = '/'): string | undefined | null {
+  if (SCHEME.test(href)) return null;
+  const path = href.replace(/[?#].*$/, '');
+  if (path === '') return null;
+  let decoded: string;
+  try { decoded = decodeURI(path); } catch { return undefined; }
+  const abs = decoded.startsWith('/') ? posix.normalize(decoded) : posix.join(from.endsWith('/') ? from : posix.dirname(from), decoded);
+  if (!abs.startsWith('/') || abs.split('/').includes('..')) return undefined;
+  const rel = abs.slice(1);
+  const candidates = abs.endsWith('/') ? [rel + 'index.html'] : [rel, rel + '/index.html', rel + '.html'];
+  return candidates.find(c => { const p = join(distDir, ...c.split('/')); return existsSync(p) && statSync(p).isFile(); });
+}
+
+/** The path part of a published address, which may be written in full (`https://site/cli/`) or as `/cli/`. */
+const pathOf = (address: string) => { try { return new URL(address, 'https://site.invalid/').pathname; } catch { return address; } };
+
+function read(distDir: string, file: string): string | undefined {
+  const p = join(distDir, ...file.split('/'));
+  return existsSync(p) ? readFileSync(p, 'utf8') : undefined;
+}
+
+/** Every problem in the build at `distDir`; an empty list means it may go live. */
+export function checkSite(distDir: string, launchUrls: string[], expect: SiteFacts): Problem[] {
+  const problems: Problem[] = [];
+  const fail = (target: string, cause: string) => problems.push({ target, cause });
+  if (!existsSync(distDir)) return [{ target: distDir.split(sep).join('/'), cause: 'no build output; run the build first' }];
+
+  const all = files(distDir);
+  const pages = all.filter(f => f.endsWith('.html')).sort().map(f => parse(urlOf(f), readFileSync(join(distDir, ...f.split('/')), 'utf8')));
+  const byUrl = new Map(pages.map(p => [p.url, p]));
+
+  for (const page of pages) {
+    for (const href of new Set(page.hrefs)) {
+      if (resolveAddress(distDir, href, page.url) === undefined) fail(page.url, `links to ${href}, which the build has no file for`);
+    }
+    for (const og of ['og:title', 'og:url', 'og:image']) if (!page.meta.get(og)) fail(page.url, `no ${og} tag`);
+  }
+
+  // A page that shares its title or description with another is one a search result cannot tell apart.
+  const indexed = pages.filter(p => p.url !== NOT_FOUND);
+  const seen = { title: new Map<string, string>(), description: new Map<string, string>() };
+  for (const page of indexed) {
+    const values = { title: page.title, description: page.meta.get('description') ?? '' };
+    for (const key of ['title', 'description'] as const) {
+      const v = values[key];
+      if (!v) { fail(page.url, `no ${key}`); continue; }
+      const other = seen[key].get(v);
+      if (other) fail(page.url, `same ${key} as ${other}: "${v}"`);
+      else seen[key].set(v, page.url);
+    }
+    if (!page.canonical) fail(page.url, 'no canonical link');
+  }
+
+  for (const address of launchUrls) {
+    if (resolveAddress(distDir, pathOf(address)) === undefined) fail(address, 'published at launch but no longer built; keep the page at this address');
+  }
+
+  checkContent(distDir, byUrl, indexed, expect, fail);
+  return problems;
+}
+
+const links = (page: Built, href: string) => page.hrefs.some(h => h === href || h.replace(/#.*$/, '') === href);
+
+/** What the pages must say, taken from the sources: a page that lost a command, an agent or a link fails here. */
+function checkContent(distDir: string, byUrl: Map<string, Built>, indexed: Built[], expect: SiteFacts, fail: (target: string, cause: string) => void) {
+  const sidebar = expect.sidebar;
+  for (const doc of sidebar) {
+    const page = byUrl.get(doc.url);
+    if (!page) { fail(doc.url, `no page built from ${doc.file}`); continue; }
+    for (const other of sidebar) if (!links(page, other.url)) fail(doc.url, `no link to ${other.url} in the navigation`);
+  }
+
+  const home = byUrl.get('/');
+  if (!home) fail('/', 'no landing page');
+  else {
+    const said = [['install command', expect.install], ['setup command', expect.init], ...expect.stages.map(s => ['stage', s]), ...expect.agents.map(a => ['agent', a])];
+    for (const [what, value] of said) if (!home.text.includes(squash(value))) fail('/', `does not show the ${what} "${value}"`);
+    const npm = `https://www.npmjs.com/package/${expect.packageName}`;
+    for (const href of [...sidebar.map(d => d.url), expect.repo, npm]) if (!links(home, href)) fail('/', `no link to ${href}`);
+  }
+
+  const notFound = byUrl.get(NOT_FOUND);
+  if (!notFound) fail(NOT_FOUND, 'no not-found page');
+  else for (const href of ['/', ...sidebar.map(d => d.url)]) if (!links(notFound, href)) fail(NOT_FOUND, `no link to ${href}`);
+
+  const robots = read(distDir, 'robots.txt');
+  if (robots === undefined) fail('/robots.txt', 'missing');
+  else if (!/^sitemap:\s*\S*\/sitemap-index\.xml\s*$/im.test(robots)) fail('/robots.txt', 'does not name the sitemap /sitemap-index.xml');
+  const index = read(distDir, 'sitemap-index.xml');
+  if (index === undefined) fail('/sitemap-index.xml', 'missing');
+  else {
+    const locs = (xml: string) => [...xml.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map(m => decode(m[1]));
+    const listed = new Set(locs(index).flatMap(map => { const xml = read(distDir, pathOf(map).slice(1)); return xml === undefined ? [] : locs(xml).map(pathOf); }));
+    for (const page of indexed) if (!listed.has(page.url)) fail('/sitemap-index.xml', `does not list ${page.url}`);
+  }
+
+  const short = read(distDir, 'llms.txt');
+  if (short === undefined) fail('/llms.txt', 'missing');
+  else {
+    const urls = new Set([...short.matchAll(/\]\(([^)\s]+)\)/g)].map(m => pathOf(m[1])));
+    for (const doc of sidebar) if (!urls.has(doc.url)) fail('/llms.txt', `does not list ${doc.url}`);
+  }
+  const full = read(distDir, 'llms-full.txt');
+  if (full === undefined) fail('/llms-full.txt', 'missing');
+  else {
+    const headings = new Set(full.split(/\r?\n/).map(l => /^#{1,2} (.*)$/.exec(l)?.[1]).filter(Boolean).map(h => squash(h!)));
+    for (const doc of sidebar) if (!headings.has(squash(doc.title))) fail('/llms-full.txt', `does not hold the page "${doc.title}"`);
+    for (const q of expect.faqQuestions) if (!headings.has(squash(q))) fail('/llms-full.txt', `does not hold the question "${q}"`);
+  }
+}

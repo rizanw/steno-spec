@@ -82,3 +82,12 @@ a.go:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 
 /* Starlight spaces the logo from the site name by the content padding (1.5rem); the mark already carries empty
    pixels inside its frame, so that reads as two separate things. Pull the name in to sit beside the mark. */
 .site-title { gap: 0.4rem; }
+
+/* Starlight's defaults (an 18.75rem sidebar each side, a 45rem column) leave the docs' wide tables and code blocks
+   cramped while both sidebars sit half empty: the longest sidebar label fits in 16rem. Reading copy keeps its own
+   60ch limit (prose.css), so the wider column goes to tables, code and diagrams, not to longer lines. The right
+   sidebar takes the same width variable as its minimum. */
+:root {
+  --sl-sidebar-width: 16rem;
+  --sl-content-width: 52rem;
+}

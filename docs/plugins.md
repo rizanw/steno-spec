@@ -10,8 +10,8 @@ model in it. To write, review or run something, it sends one of the [skill calls
 Copilot Chat or Claude Code through their extensions, Claude Code, Codex CLI, Gemini CLI or OpenCode in
 a new terminal, or the clipboard for anything else.
 
-It is published on the VS Code Marketplace and on Open VSX, so it also installs in Cursor, Windsurf and
-VSCodium.
+Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=rzndwb.steno-vscode), or from
+[Open VSX](https://open-vsx.org/extension/rzndwb/steno-vscode) in Cursor, Windsurf, Trae and VSCodium.
 
 ## Paseo
 
@@ -23,7 +23,8 @@ an open New Agent screen, else in the most recent agent, or copies it to the cli
 agent. You read the call and send it.
 
 The plugin carries its own CLI and language server, so the panel works on its own. The agents it hands
-work to run `steno` from the Paseo daemon's `PATH`, so install the CLI where the daemon runs:
+work to run `steno` from the Paseo daemon's `PATH`, so install the CLI where the daemon runs. Get the plugin
+from [Paseo's plugin page](https://paseo.sh/plugins/rizanw/steno), or from a terminal:
 
 ```bash
 paseo plugin install npm:steno-paseo
@@ -40,7 +41,8 @@ sidebar, for the worktree you have focused. It shows the same specs, steering an
 same approvals. To write, review or run something, it starts the agent you pick in that worktree and types
 one of the [skill calls](agents.md#handing-work-to-the-agent) into its terminal without sending it. When it cannot, it copies the call to the clipboard.
 
-The plugin carries its own CLI and language server. The agents it starts run `steno` from Orca's `PATH`:
+The plugin carries its own CLI and language server. The agents it starts run `steno` from Orca's `PATH`, so
+install the CLI too. Get the plugin from [Orca's plugin page](https://orca.dev/plugins/rizanw/steno-spec), or from a terminal:
 
 ```bash
 orca plugin catalog add rizanw/steno-spec

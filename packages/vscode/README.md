@@ -45,7 +45,7 @@ Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/i
 code --install-extension rzndwb.steno-vscode
 ```
 
-In Cursor, Windsurf, VSCodium and other editors that use Open VSX, search for **steno spec** in the
+In Cursor, Windsurf, Trae, VSCodium and other editors that use Open VSX, search for **steno spec** in the
 Extensions view, or get it from [Open VSX](https://open-vsx.org/extension/rzndwb/steno-vscode).
 
 Open a folder that already has a `.steno/` directory. If it doesn't have one yet, choose

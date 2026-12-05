@@ -18,7 +18,7 @@ Each of these shows every spec with its lint findings and approvals, and carries
 
 ### VS Code
 
-The [extension](../packages/vscode/README.md) adds a sidebar with every spec, its lint findings and its approvals. Get it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=rzndwb.steno-vscode), or from [Open VSX](https://open-vsx.org/extension/rzndwb/steno-vscode) for Cursor, Windsurf and VSCodium:
+The [extension](../packages/vscode/README.md) adds a sidebar with every spec, its lint findings and its approvals. Get it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=rzndwb.steno-vscode), or from [Open VSX](https://open-vsx.org/extension/rzndwb/steno-vscode) for Cursor, Windsurf, Trae and VSCodium:
 
 ```bash
 code --install-extension rzndwb.steno-vscode

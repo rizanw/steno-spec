@@ -20,7 +20,7 @@ In a gated spec (`steno new`), yes. Requirements, design and tasks each need `st
 
 ## Do I need VS Code?
 
-No. The CLI runs in any terminal and the skills run in your agent. The [VS Code extension](plugins.md#vs-code) and the [Paseo](plugins.md#paseo) and [Orca](plugins.md#orca) plugins are optional. Each one shows every spec with its lint findings and approvals. The extension is also on Open VSX, so it installs in Cursor, Windsurf and VSCodium.
+No. The CLI runs in any terminal and the skills run in your agent. The [VS Code extension](plugins.md#vs-code) and the [Paseo](plugins.md#paseo) and [Orca](plugins.md#orca) plugins are optional. Each one shows every spec with its lint findings and approvals. The extension is also on Open VSX, so it installs in Cursor, Windsurf, Trae and VSCodium.
 
 ## I already use Kiro. Can I keep my specs?
 

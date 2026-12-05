@@ -1,10 +1,15 @@
 ---
 import { agents } from '../../lib/landing-facts.js';
-import { REPO, githubRef } from '../../lib/links.js';
 
-// The editor integrations, each linking where it is installed from. The wording follows docs/plugins.md.
-const editors = [
-  { name: 'VS Code', href: `${REPO}/blob/${githubRef()}/packages/vscode/README.md`, what: 'Your specs in your code editor sidebar, with lint problems right on the line. Also works in VSCodium, Cursor, and Windsurf.' },
+// The editor integrations, each linking to the store it is installed from. The wording follows docs/plugins.md.
+// A second store, such as Open VSX for the editors that cannot use Microsoft's, is a quiet link in the description
+// so each row keeps one arrow.
+const editors: { name: string; href: string; what: string; also?: { store: string; href: string; for: string } }[] = [
+  {
+    name: 'VS Code', href: 'https://marketplace.visualstudio.com/items?itemName=rzndwb.steno-vscode',
+    what: 'Your specs in your code editor sidebar, with lint problems right on the line.',
+    also: { store: 'Open VSX', href: 'https://open-vsx.org/extension/rzndwb/steno-vscode', for: 'Cursor, Windsurf, Trae and VSCodium' },
+  },
   { name: 'Paseo', href: 'https://paseo.sh/plugins/rizanw/steno', what: 'Your specs in Paseo tab in every workspace. steno drafts the prompt in your agent’s chat box and you press send.' },
   { name: 'Orca', href: 'https://orca.dev/plugins/rizanw/steno-spec', what: 'Your specs in Orca panel beside each branch. steno opens your agent there with the prompt already typed.' },
 ];
@@ -24,8 +29,11 @@ const editors = [
     <h3>In your editor</h3>
     <p class="lead">Check lint problems, approve a stage or tick off a task without switching to a terminal. When there is writing to do, steno hands the prompt to your agent.</p>
     <ul class="editors">
-      {editors.map(({ name, href, what }) => (
-        <li><a class="go" href={href}>{name}</a><span>{what}</span></li>
+      {editors.map(({ name, href, what, also }) => (
+        <li>
+          <a class="go" href={href}>{name}</a>
+          <span>{what}{also && <> Also on <a href={also.href}>{also.store}</a> for {also.for}.</>}</span>
+        </li>
       ))}
     </ul>
   </div>
@@ -48,8 +56,9 @@ const editors = [
   .editors { list-style: none; padding: 0; margin: 0.75rem 0 0; }
   .editors li { margin: 0; padding: 1rem 0; border-top: 1px solid var(--sl-color-gray-5); display: grid; gap: 0.3rem; }
   .editors li:last-child { border-bottom: 1px solid var(--sl-color-gray-5); }
-  .editors a { color: var(--sl-color-white); font-weight: 700; font-size: var(--sl-text-lg); text-decoration: none; }
-  .editors a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+  .editors a.go { color: var(--sl-color-white); font-weight: 700; font-size: var(--sl-text-lg); text-decoration: none; }
+  .editors a.go:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+  .editors span a { color: var(--sl-color-text-accent); text-underline-offset: 0.2em; }
   .editors span { color: var(--sl-color-gray-2); line-height: 1.55; }
   code { font-size: 0.9em; }
   .more { margin: 1.25rem 0 0; }

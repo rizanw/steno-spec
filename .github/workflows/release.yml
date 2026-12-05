@@ -208,3 +208,18 @@ jobs:
             git commit --quiet -m "chore(orca): list steno-orca $VERSION in the catalog"
             git push origin main
           fi
+
+  # The website, built from the release tag, goes live only for a release npm installs by default: pre-releases are
+  # published from the Actions tab by hand (site-publish.yml), so the site never describes commands a plain install
+  # lacks. The npm-tag output is this workflow's own pre-release rule, so the site workflow keeps no copy of it.
+  site:
+    needs: [tag, publish]
+    if: needs.tag.outputs.npm-tag == 'latest'
+    # A job-level block replaces the workflow-level one, and the called workflow gets no more than this.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/site-publish.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}

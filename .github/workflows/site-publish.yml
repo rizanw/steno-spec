@@ -1,0 +1,84 @@
+name: Publish site
+
+# Builds the website from a release tag and puts it live on GitHub Pages. release.yml calls this after a release that
+# npm installs by default (`latest`), so the docs on the site describe what `npm install -g steno-spec` installs.
+# Started by hand, it publishes the tag given, or the newest v* tag; starting it on a pre-release tag is how a person
+# chooses to show docs for `next`. A tag pushed by a workflow starts no other workflow, so `push: tags` would never
+# fire for a release.
+#
+# If the build or the site check fails, the deploy job never runs and Pages keeps serving the last deployment.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'The release tag to publish, such as v0.2.0'
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The tag to publish, such as v0.2.0; empty takes the newest v* tag'
+        required: false
+        type: string
+
+# A called workflow gets no more than its caller job, so release.yml's `site` job grants these same three.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Two publishes at once would race to be the live one; the later one waits instead.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check out the tag
+        id: tag
+        env:
+          INPUT: ${{ inputs.tag }}
+        run: |
+          tag="$INPUT"
+          # Newest by version, not by date, across every minor: v0.10.0 comes after v0.9.3.
+          [ -n "$tag" ] || tag=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          [ -n "$tag" ] || { echo "::error::no v* tag to publish"; exit 1; }
+          git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null || { echo "::error::no tag $tag"; exit 1; }
+          git checkout --quiet "refs/tags/$tag"
+          echo "Publishing the site from $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter steno-site test
+      # Links from the docs to repository files point at this tag on GitHub, so they match the published docs.
+      - run: pnpm --filter steno-site build
+        env:
+          STENO_REF: ${{ steps.tag.outputs.tag }}
+      - run: pnpm --filter steno-site check
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

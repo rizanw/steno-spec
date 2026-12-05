@@ -28,7 +28,7 @@ export default defineConfig({
     starlight({
       title: 'steno',
       disable404Route: true,
-      customCss: ['./src/styles/theme.css', './src/styles/prose.css', './src/styles/sidebar.css'],
+      customCss: ['./src/styles/theme.css', './src/styles/prose.css', './src/styles/sidebar.css', './src/styles/pagination.css'],
       logo: { src: '../assets/steno.svg' },
       components: { Head: './src/components/Head.astro', Hero: './src/components/landing/Hero.astro', SocialIcons: './src/components/SocialIcons.astro' },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/rizanw/steno-spec' }],

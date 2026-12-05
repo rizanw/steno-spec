@@ -1,7 +1,7 @@
 // Reads a doc from `docs/` as it is on disk: the docs carry no frontmatter, because the same files must read
 // cleanly on GitHub, so a page's title and description come from the Markdown itself.
 
-export interface Source { title: string; description: string; body: string }
+export interface Source { title: string; description: string; body: string; hasNext: boolean }
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const TITLE = /^ {0,3}# +(.*?)\s*#*\s*$/;
@@ -9,6 +9,7 @@ const TITLE = /^ {0,3}# +(.*?)\s*#*\s*$/;
 const NOT_PROSE = /^( {0,3}(#{1,6}(\s|$)|\||[-*+](\s|$)|\d+[.)](\s|$)|>|<|([-*_])( *\6){2,} *$)| {4}|\t)/;
 // A paragraph that is only bold text, such as `**Protocol version: 1**`, is a label, not a description.
 const BOLD_ONLY = /^(\*\*|__)[^*_]+\1$/;
+const NEXT = /^ {0,3}## +Next\s*$/;
 
 /** Split the lines after the title into blocks, keeping a fenced code block whole even across blank lines. */
 function blocks(lines: string[]): { lines: string[]; code: boolean }[] {
@@ -59,5 +60,7 @@ export function readSource(md: string, file: string): Source {
   const para = blocks(lines.slice(at + 1)).find(b => !b.code && !NOT_PROSE.test(b.lines[0]) && !BOLD_ONLY.test(b.lines.join(' ').trim()));
   if (!para) throw new Error(`${file}: no prose paragraph after the first heading to take the page description from`);
   const body = [...lines.slice(0, at), ...lines.slice(at + 1)].join('\n').replace(/^\n+/, '');
-  return { title, description: plainText(para.lines.join('\n')), body };
+  // A doc that ends with its own `## Next` section already says where to go, so the site leaves out its "Next" link.
+  const hasNext = blocks(lines.slice(at + 1)).some(b => !b.code && NEXT.test(b.lines[0]));
+  return { title, description: plainText(para.lines.join('\n')), body, hasNext };
 }

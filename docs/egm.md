@@ -21,7 +21,6 @@ Install EGM in Claude Code:
 
 ```bash
 claude plugin marketplace add google/elephant-goldfish-model 
-
 claude plugin install egm@egm
 ```
 
@@ -29,7 +28,6 @@ Or in Codex:
 
 ```bash
 codex plugin marketplace add google/elephant-goldfish-model
-
 codex plugin add egm@egm
 ```
 

@@ -47,6 +47,11 @@ describe('readSource', () => {
       }));
   });
 
+  it('says whether the doc has its own Next section, outside code', () => {
+    expect(readSource('# T\n\nThe description.\n\n## Next\n\n[Setup](setup.md)\n', 'doc.md').hasNext).toBe(true);
+    expect(readSource('# T\n\nThe description.\n\n```md\n## Next\n```\n', 'doc.md').hasNext).toBe(false);
+  });
+
   it('ignores a heading inside a code fence before the title', () => {
     const got = readSource('```\n# not the title\n```\n\n# Real title\n\nThe description.\n', 'doc.md');
     expect(got).toMatchObject({ title: 'Real title', description: 'The description.' });

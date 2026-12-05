@@ -1,0 +1,30 @@
+/* The previous and next links at the foot of each doc. Starlight draws them as rounded, shadowed cards with its
+   own arrows; here they follow the mark: square, a hairline edge and no shadow, and the site's one pixel arrow
+   (mirrored for previous) at 16px so each of its 8 grid steps lands on two screen pixels. */
+.pagination-links a {
+  border-radius: 0;
+  box-shadow: none;
+  border-color: var(--sl-color-hairline);
+  transition: border-color 0.15s ease-out, background-color 0.15s ease-out;
+}
+.pagination-links a:hover {
+  border-color: var(--sl-color-accent);
+  background: color-mix(in srgb, var(--sl-color-gray-6) 55%, transparent);
+}
+.pagination-links a:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 2px; }
+.pagination-links .link-title { font-weight: 600; }
+
+.pagination-links a > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--sl-color-text-accent);
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 3h4V1h1v1h1v1h1v2H6v1H5v1H4V5H0z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 3h4V1h1v1h1v1h1v2H6v1H5v1H4V5H0z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.pagination-links a > svg * { display: none; }
+.pagination-links a[rel='prev'] > svg { transform: scaleX(-1); }
+:root[dir='rtl'] .pagination-links a[rel='prev'] > svg { transform: none; }
+:root[dir='rtl'] .pagination-links a[rel='next'] > svg { transform: scaleX(-1); }
+
+@media (prefers-reduced-motion: reduce) { .pagination-links a { transition: none; } }

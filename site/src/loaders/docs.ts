@@ -18,9 +18,9 @@ export function docsLoader({ dir, exclude }: { dir: string; exclude: string[] })
         for (const file of readdirSync(root).filter(f => f.endsWith('.md') && !exclude.includes(f)).sort()) {
           const path = join(root, file);
           const md = readFileSync(path, 'utf8');
-          const { title, description, body } = readSource(md, `docs/${file}`);
+          const { title, description, body, hasNext } = readSource(md, `docs/${file}`);
           const id = file.slice(0, -3);
-          const data = await parseData({ id, data: { title, description } });
+          const data = await parseData({ id, data: { title, description, ...(hasNext && { next: false }) } });
           // The file URL tells the Markdown plugins which doc they are rendering, for resolving its relative links.
           store.set({ id, data, body, digest: generateDigest(md), rendered: await renderMarkdown(body, { fileURL: pathToFileURL(path) }) });
         }

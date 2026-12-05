@@ -22,8 +22,10 @@ export function docsLoader({ dir, exclude }: { dir: string; exclude: string[] })
           const path = join(root, file);
           const md = readFileSync(path, 'utf8');
           const { title, description, body } = readSource(md, `docs/${file}`);
-          const id = file.slice(0, -3);
-          const page = pageNext(body, id, SIDEBAR_ORDER);
+          const name = file.slice(0, -3);
+          // Starlight serves an entry at its id, so the `docs/` prefix puts every doc page under `/docs/`.
+          const id = `docs/${name}`;
+          const page = pageNext(body, name, SIDEBAR_ORDER);
           const data = await parseData({ id, data: { title, description, ...(!page.nextButton && { next: false }) } });
           // The file URL tells the Markdown plugins which doc they are rendering, for resolving its relative links.
           // The AI summary files read `body`, which keeps the Next section: they have no button to stand in for it.

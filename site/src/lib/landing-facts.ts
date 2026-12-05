@@ -5,7 +5,7 @@ import setupDoc from '../../../docs/setup.md?raw';
 import agentsDoc from '../../../docs/agents.md?raw';
 import cliPackage from '../../../packages/cli/package.json?raw';
 import { checkInstallPackage, initCommand, installCommand, installedPackage, packageFacts, supportedAgents } from './facts.js';
-import { SIDEBAR_ORDER } from './sidebar.js';
+import { SIDEBAR_ORDER, docUrl } from './sidebar.js';
 import { readSource } from './source.js';
 
 export const pkg = packageFacts(cliPackage);
@@ -23,5 +23,5 @@ export const docLinks = SIDEBAR_ORDER.map(name => {
   const md = docs[`../../../docs/${name}.md`];
   if (md === undefined) throw new Error(`docs/${name}.md is in SIDEBAR_ORDER but does not exist`);
   const { title } = readSource(md, `docs/${name}.md`);
-  return { title, href: `/${name}/` };
+  return { title, href: docUrl(name) };
 });

@@ -22,7 +22,7 @@ describe('remarkRepoLinks', () => {
   it('rewrites the links of the doc being rendered', () => {
     const t = tree('cli.md#steno-lsp', 'faq.md', '../CONTRIBUTING.md', 'https://example.com', '#top');
     run(t, { path: pathToFileURL(join(root, 'docs', 'cli.md')).href });
-    expect(urls(t)).toEqual(['/cli/#steno-lsp', '/faq/', `${REPO}/blob/main/CONTRIBUTING.md`, 'https://example.com', '#top']);
+    expect(urls(t)).toEqual(['/docs/cli/#steno-lsp', '/docs/faq/', `${REPO}/blob/main/CONTRIBUTING.md`, 'https://example.com', '#top']);
   });
 
   it('links a folder under tree/ and a moved doc, which has no page, to GitHub', () => {

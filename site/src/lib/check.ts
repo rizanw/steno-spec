@@ -14,7 +14,7 @@ export interface SiteFacts {
   agents: string[]; stages: string[]; faqQuestions: string[];
 }
 
-interface Built { url: string; text: string; hrefs: string[]; ids: Set<string>; title: string; meta: Map<string, string>; canonical: string }
+interface Built { url: string; text: string; hrefs: string[]; ids: Set<string>; title: string; meta: Map<string, string>; canonical: string; redirect?: string }
 
 const SCHEME = /^([a-z][a-z0-9+.-]*:|\/\/)/i;
 const NOT_FOUND = '/404.html';
@@ -55,7 +55,10 @@ function parse(url: string, raw: string): Built {
   const hrefs = tags.map(t => t.attrs.get('href')).filter((h): h is string => h !== undefined);
   // What a `#fragment` can land on: any element's id, or the name of an `<a>`.
   const ids = new Set(tags.flatMap(t => [t.attrs.get('id'), t.name === 'a' ? t.attrs.get('name') : undefined]).filter((v): v is string => v !== undefined));
-  return { url, text, hrefs, ids, title, meta, canonical: canonical.trim() };
+  // A page that only sends the visitor on, such as `/docs/`, carries `<meta http-equiv="refresh" content="0;url=…">`.
+  const refresh = tags.find(t => t.name === 'meta' && t.attrs.get('http-equiv')?.toLowerCase() === 'refresh')?.attrs.get('content');
+  const redirect = refresh === undefined ? undefined : /url\s*=\s*['"]?([^'"\s]+)/i.exec(refresh)?.[1];
+  return { url, text, hrefs, ids, title, meta, canonical: canonical.trim(), redirect };
 }
 
 /**
@@ -115,11 +118,17 @@ export function checkSite(distDir: string, launchUrls: string[], expect: SiteFac
       const target = file === null ? (href.startsWith('#') ? page : undefined) : byFile.get(file);
       if (frag !== undefined && target && !target.ids.has(frag)) fail(page.url, `links to ${href}, but ${target.url} has no element with the id "${frag}"`);
     }
+    // A redirect is never shown or shared, so it needs no link preview, only a target that was built.
+    if (page.redirect !== undefined) {
+      if (resolveAddress(distDir, page.redirect, page.url) === undefined) fail(page.url, `redirects to ${page.redirect}, which the build has no file for`);
+      continue;
+    }
     for (const og of ['og:title', 'og:url', 'og:image']) if (!page.meta.get(og)) fail(page.url, `no ${og} tag`);
   }
 
   // A page that shares its title or description with another is one a search result cannot tell apart.
-  const indexed = pages.filter(p => p.url !== NOT_FOUND);
+  // Search engines skip the not-found page and follow a redirect to its target, so neither is held to these rules.
+  const indexed = pages.filter(p => p.url !== NOT_FOUND && p.redirect === undefined);
   const seen = { title: new Map<string, string>(), description: new Map<string, string>() };
   for (const page of indexed) {
     const values = { title: page.title, description: page.meta.get('description') ?? '' };

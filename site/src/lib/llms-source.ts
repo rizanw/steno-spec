@@ -20,11 +20,11 @@ export async function llmsSource(site: URL): Promise<{ info: SiteInfo; pages: Pa
   const env = repoLinkEnv(ROOT);
   const entries = await getCollection('docs');
   // Sidebar order first, so the files read like the navigation; any other doc follows by name.
-  const rank = (id: string) => { const i = SIDEBAR_ORDER.indexOf(id); return i < 0 ? SIDEBAR_ORDER.length : i; };
+  const rank = (id: string) => { const i = SIDEBAR_ORDER.indexOf(id.replace(/^docs\//, '')); return i < 0 ? SIDEBAR_ORDER.length : i; };
   entries.sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
   const pages = entries.map(e => {
     const url = new URL(`/${e.id}/`, site).href;
-    return { title: e.data.title, url, description: e.data.description ?? '', markdown: rewriteMarkdown(e.body ?? '', `docs/${e.id}.md`, env, absolute(url)) };
+    return { title: e.data.title, url, description: e.data.description ?? '', markdown: rewriteMarkdown(e.body ?? '', `${e.id}.md`, env, absolute(url)) };
   });
   return { info: { title: 'steno', description: pkg.description, url: site.href }, pages };
 }

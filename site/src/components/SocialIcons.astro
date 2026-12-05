@@ -1,10 +1,11 @@
 ---
 import Default from '@astrojs/starlight/components/SocialIcons.astro';
 import { docLinks } from '../lib/landing-facts.js';
+import { docUrl } from '../lib/sidebar.js';
 
 // The header lists the main docs beside the GitHub icon, so a visitor on the landing page, which has no sidebar,
 // can reach them without search. Every doc would not fit beside the search box; the rest are in the sidebar.
-const MAIN = ['/quickstart/', '/agents/', '/cli/', '/concepts/'];
+const MAIN = ['quickstart', 'agents', 'cli', 'concepts'].map(docUrl);
 const nav = docLinks.filter(({ href }) => MAIN.includes(href));
 const here = Astro.url.pathname;
 ---

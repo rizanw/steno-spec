@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { checkSite } from '../src/lib/check.ts';
 import { initCommand, installCommand, packageFacts, supportedAgents } from '../src/lib/facts.ts';
 import { readFaq } from '../src/lib/faq.ts';
-import { SIDEBAR_ORDER } from '../src/lib/sidebar.ts';
+import { SIDEBAR_ORDER, docUrl } from '../src/lib/sidebar.ts';
 import { readSource } from '../src/lib/source.ts';
 
 const SITE = fileURLToPath(new URL('..', import.meta.url));
@@ -22,7 +22,7 @@ try {
   const pkg = packageFacts(read('packages/cli/package.json'));
   const sidebar = SIDEBAR_ORDER.map(name => {
     const file = `docs/${name}.md`;
-    return { file, url: `/${name}/`, title: readSource(read(file), file).title };
+    return { file, url: docUrl(name), title: readSource(read(file), file).title };
   });
   const expect = {
     sidebar, install: installCommand(read('docs/installation.md')), init: initCommand(read('docs/setup.md')), packageName: pkg.name, repo: pkg.repo,

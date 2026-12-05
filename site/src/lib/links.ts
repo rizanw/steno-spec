@@ -1,6 +1,7 @@
 // Links in `docs/*.md` are written for GitHub: relative paths into the repository. On the site those paths do
 // not exist, so each one becomes either the site page built from that doc or the file on GitHub.
 import { posix } from 'node:path';
+import { docUrl } from './sidebar.js';
 
 export type LinkTarget = { kind: 'page' | 'github'; href: string } | { kind: 'external' } | { kind: 'missing'; path: string };
 export interface LinkEnv { pages: Map<string, string>; ref: string; exists: (repoPath: string) => boolean; isDir: (repoPath: string) => boolean }
@@ -88,7 +89,7 @@ export function rewriteMarkdown(md: string, from: string, env: LinkEnv, finish: 
   return out.join('\n');
 }
 
-/** Site addresses of the docs: each doc page at `/<name>/`. */
+/** Site addresses of the docs: each doc page at `/docs/<name>/`. */
 export function docPages(docFiles: string[]): Map<string, string> {
-  return new Map(docFiles.filter(f => f.endsWith('.md')).map(f => [`docs/${f}`, `/${f.slice(0, -3)}/`]));
+  return new Map(docFiles.filter(f => f.endsWith('.md')).map(f => [`docs/${f}`, docUrl(f.slice(0, -3))]));
 }

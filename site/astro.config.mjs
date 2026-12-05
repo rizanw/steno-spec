@@ -4,7 +4,7 @@ import starlight from '@astrojs/starlight';
 import sitemap from '@astrojs/sitemap';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SIDEBAR_GROUPS, SIDEBAR_ORDER, unlisted } from './src/lib/sidebar.ts';
+import { DOCS_HOME, SIDEBAR_GROUPS, SIDEBAR_ORDER, unlisted } from './src/lib/sidebar.ts';
 import remarkRepoLinks from './src/plugins/remark-repo-links.ts';
 import remarkMermaid from './src/plugins/remark-mermaid.ts';
 
@@ -19,7 +19,8 @@ for (const file of unlisted(readdirSync(DOCS), SIDEBAR_ORDER)) {
 
 export default defineConfig({
   site: SITE,
-  trailingSlash: 'always',
+  trailingSlash: 'ignore',
+  redirects: { '/docs': DOCS_HOME },
   markdown: { remarkPlugins: [[remarkRepoLinks, { root: ROOT }], remarkMermaid] },
   // Pages are bundled before they render, so `import.meta.url` there no longer points into `site/src`; code that
   // reads the repository takes its root from here.
@@ -32,7 +33,7 @@ export default defineConfig({
       logo: { src: '../assets/steno.svg' },
       components: { Head: './src/components/Head.astro', Hero: './src/components/landing/Hero.astro', SocialIcons: './src/components/SocialIcons.astro' },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/rizanw/steno-spec' }],
-      sidebar: SIDEBAR_GROUPS.map(g => ({ label: g.label, items: g.docs.map(slug => ({ slug })) })),
+      sidebar: SIDEBAR_GROUPS.map(g => ({ label: g.label, items: g.docs.map(name => ({ slug: `docs/${name}` })) })),
     }),
     // Listed here so the not-found page can be left out; Starlight then skips adding its own sitemap.
     sitemap({ filter: page => !new URL(page).pathname.startsWith('/404') }),

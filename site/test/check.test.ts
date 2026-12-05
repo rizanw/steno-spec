@@ -96,6 +96,16 @@ describe('checkSite', () => {
     expect(check(good()).filter(p => p.target === '/404.html')).toEqual([]);
   });
 
+  const redirect = (to: string) => `<!doctype html><title>Redirecting to: ${to}</title><meta http-equiv="refresh" content="0;url=${to}"><meta name="robots" content="noindex"><body><a href="${to}">go</a></body>`;
+
+  it('lets a redirect page go without a description, link preview or sitemap entry', () => {
+    expect(check({ ...good(), 'docs/index.html': redirect('/cli/') })).toEqual([]);
+  });
+
+  it('names a redirect whose target was not built', () => {
+    expect(check({ ...good(), 'docs/index.html': redirect('/gone/') })).toContainEqual({ target: '/docs/', cause: 'redirects to /gone/, which the build has no file for' });
+  });
+
   it('names a page that shares its title or description with another', () => {
     expect(check(edit('cli/index.html', 'CLI reference | steno', 'Getting started | steno')))
       .toEqual([{ target: '/getting-started/', cause: expect.stringMatching(/^same title as \/cli\//) }]);

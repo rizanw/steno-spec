@@ -71,6 +71,7 @@ describe('bad configuration never changes a good setting', () => {
     ctxBudget: fc.integer({ min: 1, max: 1e6 }), steeringBudget: fc.integer({ min: 1, max: 1e6 }),
     reviewer: fc.constantFrom('default', 'egm'),
     agents: fc.array(fc.stringMatching(/^[a-z]{1,8}$/), { maxLength: 4 }),
+    updateCheck: fc.boolean(),
   });
   const invalidFor: Record<keyof Config, fc.Arbitrary<unknown>> = {
     specsDir: fc.oneof(fc.constant(''), fc.integer(), fc.boolean(), fc.constant(null), fc.array(fc.string())),
@@ -79,6 +80,7 @@ describe('bad configuration never changes a good setting', () => {
     steeringBudget: fc.oneof(fc.integer({ max: 0 }), fc.string(), fc.boolean()),
     reviewer: fc.string().filter(s => s !== 'default' && s !== 'egm'),
     agents: fc.oneof(fc.string(), fc.integer(), fc.array(fc.integer(), { minLength: 1 })),
+    updateCheck: fc.oneof(fc.string(), fc.integer(), fc.constant(null)),
   };
   const unknownKeys = fc.uniqueArray(fc.stringMatching(/^[a-z][a-zA-Z0-9]{0,10}$/).filter(k => !(KEYS as string[]).includes(k)), { maxLength: 4 });
   const replaced = fc.subarray(KEYS).chain(keys =>

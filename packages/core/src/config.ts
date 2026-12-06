@@ -15,8 +15,10 @@ export interface Config {
   /** Who reviews a spec stage. default: steno's own read-only reviewers. egm: hand the packet to EGM when it is installed. */
   reviewer: 'default' | 'egm';
   agents: string[];
+  /** Whether steno looks up the newest published release once a day in the background. */
+  updateCheck: boolean;
 }
-export const DEFAULT_CONFIG: Config = { specsDir: '.steno/specs', steeringDir: '.steno/steering', ctxBudget: 1500, steeringBudget: 4000, reviewer: 'default', agents: [] };
+export const DEFAULT_CONFIG: Config = { specsDir: '.steno/specs', steeringDir: '.steno/steering', ctxBudget: 1500, steeringBudget: 4000, reviewer: 'default', agents: [], updateCheck: true };
 
 /** Walk up from `from` to the directory holding `.steno/`; fall back to `from`. */
 export function findProjectRoot(from = process.cwd()): string {
@@ -45,6 +47,7 @@ const ACCEPTS: { [K in keyof Config]: (v: unknown) => boolean } = {
   steeringBudget: isPosInt,
   reviewer: v => v === 'default' || v === 'egm',
   agents: v => Array.isArray(v) && v.every(a => typeof a === 'string'),
+  updateCheck: v => typeof v === 'boolean',
 };
 
 const outside = (root: string, dir: string) => { const rel = relative(resolve(root), resolve(root, dir)); return rel.startsWith('..') || isAbsolute(rel); };

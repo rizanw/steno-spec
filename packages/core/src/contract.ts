@@ -28,6 +28,8 @@ const opt = <const T extends FieldType>(type: T) => ({ type, optional: true as c
 
 const PHASE = { enum: ['brief', 'requirements', 'design', 'tasks', 'execute', 'done'] } as const;
 const V = req('number'); // protocolVersion on every top-level object
+export const UPDATE_KINDS = ['newer-release', 'skills-outdated', 'cli-older-than-skills', 'agent-folder-differs'] as const;
+export type UpdateKind = typeof UPDATE_KINDS[number];
 
 export const CONTRACT = {
   protocolVersion: PROTOCOL_VERSION,
@@ -84,6 +86,14 @@ export const CONTRACT = {
       field: opt('string'), file: opt('string'), spec: opt('string'), reason: opt('string'),
       findings: opt({ array: { ref: 'Diagnostic' } }),
     },
+    UpdateResult: {
+      protocolVersion: V, updated: req({ array: 'string' }), upToDate: opt('true'), copiedFallback: opt('true'),
+      updates: req({ array: { ref: 'UpdateFinding' } }),
+    },
+    UpdateFinding: {
+      kind: req({ enum: UPDATE_KINDS }), message: req('string'), command: req('string'),
+      current: opt('string'), latest: opt('string'), skills: opt({ array: 'string' }), folder: opt('string'),
+    },
   },
 } as const;
 
@@ -116,6 +126,8 @@ export type Diagnostic = Shape<Shapes['Diagnostic']>;
 export type Outline = Shape<Shapes['Outline']>;
 export type OutlineItem = Shape<Shapes['OutlineItem']>;
 export type StructuredError = Shape<Shapes['StructuredError']>;
+export type UpdateFinding = Shape<Shapes['UpdateFinding']>;
+export type UpdateResult = Shape<Shapes['UpdateResult']>;
 
 // The contract's phase list must stay the same set as `Phase` in types.ts.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

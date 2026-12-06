@@ -1,11 +1,13 @@
 import { Command } from 'commander';
-import { existsSync, mkdirSync, cpSync, readdirSync, writeFileSync, readFileSync, lstatSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AGENTS, agentByKey, readConfig, saveConfig, configTemplate, reviewerAgent, REVIEWER_AGENT_PREFIX, linkOrCopy } from '@steno/core';
+import { AGENTS, agentByKey, readConfig, saveConfig, configTemplate, REVIEWER_AGENT_PREFIX, installSkills } from '@steno/core';
 import { ctxFromOpts, out, fail } from '../io.js';
 
+declare const __STENO_VERSION__: string;
+const version = __STENO_VERSION__;
 const require = createRequire(import.meta.url);
 /** Skills ship inside the published package (`<pkg>/skills`); in the workspace they come from @steno/skills. */
 export function skillsSource(): string {
@@ -51,50 +53,7 @@ export function register(program: Command): void {
       const cfgPath = join(root, '.steno', 'config.yaml');
       if (!existsSync(cfgPath)) writeFileSync(cfgPath, configTemplate());
 
-      // canonical copy
-      const canonical = join(root, '.agents', 'skills');
-      mkdirSync(canonical, { recursive: true });
-      const installed: string[] = [];
-      for (const name of readdirSync(src)) {
-        const dst = join(canonical, name);
-        rmSync(dst, { recursive: true, force: true });
-        cpSync(join(src, name), dst, { recursive: true });
-        installed.push(name);
-      }
-
-      // per-agent links
-      const linked: Record<string, string> = {};
-      let copy = !!opts.copy, copiedFallback = false;
-      for (const k of keys) {
-        const a = agentByKey(k)!;
-        if (a.native) { linked[k] = canonical; continue; }
-        const dir = join(root, a.skillsDir);
-        mkdirSync(dir, { recursive: true });
-        for (const name of installed) {
-          const dst = join(dir, name);
-          if (existsSync(dst) || isLink(dst)) rmSync(dst, { recursive: true, force: true });
-          // Without symlink rights (Windows without Developer Mode) linkOrCopy copies; keep copying after that.
-          if (linkOrCopy(relative(dir, join(canonical, name)), dst, copy) === 'copy' && !copy) { copy = true; copiedFallback = true; }
-        }
-        linked[k] = dir;
-      }
-
-      // registered reviewers, for agents whose sub-agent format is known
-      const reviewersSrc = join(src, 'steno-review', 'reviewers');
-      const personas = existsSync(reviewersSrc) ? readdirSync(reviewersSrc).filter(f => f.endsWith('.md')).sort() : [];
-      const reviewers: Record<string, string[]> = {};
-      for (const k of keys) {
-        const a = agentByKey(k)!;
-        if (!a.subagentsDir || !personas.length) continue;
-        const dir = join(root, a.subagentsDir);
-        mkdirSync(dir, { recursive: true });
-        for (const f of readdirSync(dir)) if (f.startsWith(REVIEWER_AGENT_PREFIX) && f.endsWith('.md')) rmSync(join(dir, f));
-        reviewers[k] = personas.map(f => {
-          const agent = reviewerAgent(f.replace(/\.md$/, ''), readFileSync(join(reviewersSrc, f), 'utf8'));
-          writeFileSync(join(dir, agent.file), agent.content);
-          return agent.file.replace(/\.md$/, '');
-        });
-      }
+      const { skills: installed, agents: linked, reviewers, copiedFallback } = installSkills(root, src, keys, () => opts.copy ? 'copy' : 'link', version);
 
       if (opts.agentsMd !== false) {
         const p = join(root, 'AGENTS.md');
@@ -121,5 +80,3 @@ export function register(program: Command): void {
       ].join('\n'));
     });
 }
-
-function isLink(p: string): boolean { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } }

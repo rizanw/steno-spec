@@ -93,3 +93,36 @@ Design skill
       - Mode: brand|host
       - Design system file: <path>
 `;
+
+/** The `steno update --help` details: what it refuses and why, so a refusal message can stay one line. */
+export const UPDATE_HELP = `
+Reinstalls steno's skills and reviewer definitions from this steno, for every agent in .steno/config.yaml,
+linking or copying each agent's folder the way it is installed now. Nothing in .steno/ or AGENTS.md changes.
+
+Refuses, changing no file, when:
+  the project is not set up         run steno init first
+  this steno is older than the one that installed the skills
+                                    npm install -g steno-spec, or --force to install the older skills
+  a skill in .agents/skills was edited since steno installed it
+                                    the error lists each one; --force overwrites them
+
+--force also reinstalls everything when it is up to date, restoring edited reviewer definitions.
+--check only reports what is out of date and writes nothing.
+`;
+
+/** The *EARS forms* the requirements skill points to: the sentence forms, what to cover and what stays out of a criterion. */
+export const EARS_HELP = `
+EARS forms
+  Each acceptance criterion is one sentence in one of these forms, with exactly one SHALL and at
+  most 35 words. <Term> is a glossary term, named by what the user sees.
+    WHEN <trigger>, THE <Term> SHALL ...
+    IF <condition>, THEN THE <Term> SHALL ...
+    WHILE <state>, THE <Term> SHALL ...
+    WHERE <mode or option>, THE <Term> SHALL ...
+    THE <Term> SHALL ...
+
+  Cover the happy path, empty and zero cases, the inverse action, each mode, and what must not happen.
+
+  Never in a criterion: file paths, component, prop or state names, function signatures, CSS or
+  i18n keys. Those belong in the design.
+`;

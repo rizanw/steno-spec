@@ -5,6 +5,8 @@ import { register as initCmd } from './commands/init.js';
 import { register as specCmds } from './commands/spec.js';
 import { register as steerCmds } from './commands/steer.js';
 import { register as lspCmd } from './commands/lsp.js';
+import { register as updateCmd } from './commands/update.js';
+import { runReleaseCheck } from './release-check.js';
 
 // the release version, compiled in at build time, so the binary reports it wherever the file is placed
 declare const __STENO_VERSION__: string;
@@ -28,6 +30,10 @@ initCmd(program);
 specCmds(program);
 steerCmds(program);
 lspCmd(program);
+updateCmd(program);
+// Started in the background by status, next and update; not a command for people, so hidden from --help.
+program.command('release-check <url> <cacheFile>', { hidden: true })
+  .action(async (url: string, file: string) => { await runReleaseCheck(url, file).catch(() => {}); });
 
 /** Exit codes: 0 success, 2 for lint errors and a blocked approval, 1 for any other failure. */
 // process.exitCode, not process.exit: a pipe to stdout may still be flushing.

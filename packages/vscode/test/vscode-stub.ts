@@ -267,6 +267,8 @@ export interface WorkspaceFolder { uri: Uri; name: string; index: number }
 export interface WorkspaceFoldersChangeEvent { added: readonly WorkspaceFolder[]; removed: readonly WorkspaceFolder[] }
 
 const folderChanges = new EventEmitter<WorkspaceFoldersChangeEvent>();
+/** Test hook: fire it to grant workspace trust, after setting `workspace.isTrusted`. */
+export const trustGranted = new EventEmitter<void>();
 
 /** An open document, as far as the extension reads one. */
 export interface TextDocument { uri: Uri; isDirty: boolean; save(): Promise<boolean> }
@@ -287,6 +289,7 @@ export const workspace = {
   /** false in Restricted Mode; tests flip it */
   isTrusted: true,
   onDidChangeWorkspaceFolders: folderChanges.event,
+  onDidGrantWorkspaceTrust: trustGranted.event,
   getConfiguration: () => ({ get: () => undefined }),
   openTextDocument: async (uri: Uri) => ({ uri }),
   /** `stat` and `readDirectory` find only the paths a test put in `files` */

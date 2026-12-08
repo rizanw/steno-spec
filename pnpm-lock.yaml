@@ -296,6 +296,9 @@ importers:
       '@steno/core':
         specifier: workspace:*
         version: link:../core
+      '@steno/host':
+        specifier: workspace:*
+        version: link:../host
       '@types/vscode':
         specifier: 1.125.0
         version: 1.125.0

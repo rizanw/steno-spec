@@ -1,6 +1,6 @@
 // New Spec, Set Up and the agent list through the bundled CLI, so a spec is created and checked exactly as
 // `steno new` and `steno init` would in a terminal. The host supplies `run`, which starts the process its own way.
-import type { StructuredError } from '../contract.js';
+import { UPDATE_KINDS, type StructuredError, type UpdateFinding } from '../contract.js';
 import { PHASES, type Phase } from '../types.js';
 import { parentProject } from './process.js';
 import { failed, readCliExit, type CliExit, type CliOutcome } from './refusal.js';
@@ -16,6 +16,10 @@ export interface Created { spec: string; phase: Phase; created?: string[] }
 export interface Installed { root: string; skills: string[]; agents: Record<string, string>; warnings?: string[] }
 /** One agent `init` can set skills up for, as `init --list-agents --json` names it. */
 export interface CliAgent { key: string; label: string }
+/** What `steno update --check --json` reports: what is out of date in the project, nothing written. */
+export interface SkillsCheck { updates: UpdateFinding[] }
+/** What `steno update --json` reports: the skills it rewrote, or `upToDate` when nothing needed it. */
+export interface Refreshed { updated: string[]; upToDate?: true }
 
 const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string');
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -72,6 +76,25 @@ function agentList(value: unknown): CliAgent[] | undefined {
   return agents.map(({ key, label }: CliAgent) => ({ key, label }));
 }
 
+function finding(value: unknown): UpdateFinding | undefined {
+  if (!isRecord(value) || typeof value.message !== 'string' || typeof value.command !== 'string') return undefined;
+  if (!UPDATE_KINDS.includes(value.kind as UpdateFinding['kind'])) return undefined;
+  if (value.skills !== undefined && !isStrings(value.skills)) return undefined;
+  if (value.folder !== undefined && typeof value.folder !== 'string') return undefined;
+  return value as unknown as UpdateFinding;
+}
+
+// A finding of a kind this host does not know is left out rather than failing the check: a newer CLI may add kinds.
+function skillsCheck(value: unknown): SkillsCheck | undefined {
+  if (!isRecord(value) || !Array.isArray(value.updates)) return undefined;
+  return { updates: value.updates.map(finding).filter((f): f is UpdateFinding => f !== undefined) };
+}
+
+function refreshed(value: unknown): Refreshed | undefined {
+  if (!isRecord(value) || !isStrings(value.updated)) return undefined;
+  return { updated: value.updated, ...(value.upToDate === true ? { upToDate: true as const } : {}) };
+}
+
 /** Create a spec in `root`. The CLI checks the name; a refusal comes back unchanged and nothing was written. */
 export function newSpec(run: RunCli, root: string, req: NewSpecRequest): Promise<CliOutcome<Created>> {
   return runJson(run, root, newSpecArgs(req), created, 'steno new');
@@ -93,4 +116,17 @@ export async function setUp(run: RunCli, root: string, agents: string[], exists:
 /** The agents `steno init` can install skills for, as the CLI lists them. */
 export function listAgents(run: RunCli, root: string): Promise<CliOutcome<CliAgent[]>> {
   return runJson(run, root, ['init', '--list-agents'], agentList, 'steno init');
+}
+
+/** What is out of date in `root`'s skills, as `steno update --check` sees it. Writes nothing. */
+export function checkSkills(run: RunCli, root: string): Promise<CliOutcome<SkillsCheck>> {
+  return runJson(run, root, ['update', '--check'], skillsCheck, 'steno update');
+}
+
+/**
+ * Reinstall `root`'s skills. Without `force` the CLI refuses over skills the user edited, or skills a newer steno
+ * installed, and the refusal comes back with its `reason` and `findings` for the host to show.
+ */
+export function refreshSkills(run: RunCli, root: string, force = false): Promise<CliOutcome<Refreshed>> {
+  return runJson(run, root, ['update', ...(force ? ['--force'] : [])], refreshed, 'steno update');
 }

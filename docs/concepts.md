@@ -239,6 +239,27 @@ On an empty folder the scan reports greenfield and the skill stops instead of in
 `always` files are read in full when a spec starts and head-truncated in task packets, so they cost little per task; `steno steer lint` still fails when they exceed `steeringBudget` together, and warns when a file is too thin (`steering/thin`), has the wrong shape (`steering/shape`:
 `structure.md` needs a tree or table, `tech.md` a command block) or packs several facts into one bullet (`steering/packed`). Put domain rules in the topic file where they apply, not in `product.md`.
 
+### Design skills
+
+A spec is a UI spec when its requirements, or the files its design names, describe a page, screen, panel or component a person sees; when unsure, the agent asks. Only a UI spec gets the offer: while writing the design, the agent lists the design skills it knows it has, accepts any skill the person names (for example impeccable), and lets them answer "none". With a skill chosen, it asks for a mode, recommending the first that fits:
+
+- `host`: the UI sits in a plugin or extension of another app and follows that app's look.
+- `brand`: the UI has a look of its own.
+
+The answer becomes a two-line section in `design.md`, before `## Testing Strategy` and with no `_Satisfies_` footer. A declined offer is recorded the same way, as `Design skill: none` and `Mode: n/a`. Colours, fonts and sizes never go here.
+
+```md
+## Visual Design {#D-visual}
+- Design skill: impeccable
+- Mode: brand
+```
+
+When a skill is recorded and `.steno/steering/ui.md` does not exist yet, the task list gets a set-up task, ordered before every UI task. It runs the skill's set-up for the mode, writes `ui.md` with `steno steer new ui --match "<UI glob>"`, asks the person for the sizes the UI ships at, and ends with `steno steer lint`. If the skill is not available, the task stops, asks the person and stays open.
+
+`ui.md` keeps `## Design check` first, because task packets carry only the first lines of a steering file. The check views the result at each size on its `Sizes:` line and runs the skill's critique before `steno done`; in host mode it also confirms the result follows the host's theme and native controls. Each UI task lists `D-visual` in its `_Design:_` line and ends its title with `+ design check (steno show steering/ui)`, so its packet points at the check. Other tasks get neither.
+
+`steno scaffold --help` holds the full steps the agent follows, under *Design skill*.
+
 ## State and change tracking
 
 `spec.yaml` is owned by the CLI: phase, mode, kind and approval dates.

@@ -3,12 +3,13 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Disposable, OrcaWorkerApi, PanelRequestContext } from 'orca/worker';
-import type { RunCli } from '@steno/core/host';
+import type { UpdateFinding } from '@steno/core';
+import { checkSkills, type RunCli } from '@steno/core/host';
 import { createPool, type AgentSteno, type ServerPool } from '@steno/host';
 import { REQUEST_TYPES, type ActResult, type InputOf, type RequestOf, type RequestType, type Responses, type Snapshot } from './shared/messages.js';
 import { buildSnapshot, streamSnapshots } from './worker/snapshot.js';
 import { applyChange, changeOf, CHANGES, type Change, type ChangeRequest } from './worker/changes.js';
-import { bundledCli, createSpec, setUpChoices, setUpWorktree } from './worker/create.js';
+import { bundledCli, createSpec, refreshWorktreeSkills, setUpChoices, setUpWorktree } from './worker/create.js';
 import { launchable } from './worker/agents.js';
 import { copyText, type Copy } from './worker/clipboard.js';
 import { HANDOFF_ACTIONS, handoffFor, launch, nothingToHandOff, promptFor, runningAgents, sendTo, WAIT } from './worker/handoff.js';
@@ -23,7 +24,7 @@ export function dispatch<T extends RequestType>(handlers: Handlers, request: Req
   return (handlers[request.type] as Handlers[T])(request, context);
 }
 
-const EMPTY: Snapshot = { specRows: [], steeringRows: [], server: 'starting', agentSteno: UNCHECKED };
+const EMPTY: Snapshot = { specRows: [], steeringRows: [], server: 'starting', agentSteno: UNCHECKED, updates: [] };
 
 /** Answers that keep the panel drawable until the real handlers land. */
 export function stubHandlers(): Handlers {
@@ -55,7 +56,8 @@ export function answer(orca: Pick<OrcaWorkerApi, 'panels'>, handlers: Handlers):
 /**
  * The handlers for the focused worktree: its servers come from `pool`, `run` starts the bundled CLI, and every change
  * to it is posted to the open panels whole. `check` finds the agents' `steno`, each time the worktree changes and on
- * the panel's Re-check. Requests that have no real handler yet keep their stub answer. A skill call that cannot be
+ * the panel's Re-check. The worktree's skills are checked once its server first reports it set up, and again after a
+ * Set Up or a Refresh skills. Requests that have no real handler yet keep their stub answer. A skill call that cannot be
  * typed into its agent is given to `copy`; without it nothing is copied, so tests leave the clipboard alone.
  */
 export function liveHandlers(
@@ -78,6 +80,17 @@ export function liveHandlers(
     found = result;
     refresh();
   };
+  // what is out of date in the active worktree's skills; as with the agents' `steno`, only the latest check counts
+  let updates: UpdateFinding[] = [];
+  let skillChecks = 0;
+  const checkSkillsOf = async (at: Active) => {
+    const mine = ++skillChecks;
+    const outcome = await checkSkills(run, at.folder);
+    if (mine !== skillChecks || active !== at) return;
+    if (!outcome.ok) orca.log(`steno: checking the skills failed: ${outcome.error.message}${outcome.log ? `\n${outcome.log}` : ''}`);
+    updates = outcome.ok ? outcome.value.updates : [];
+    refresh();
+  };
   // the active worktree's saved agent, read when the worktree changes and kept current by every save
   let defaultAgent: string | undefined;
   const withAgent = (snapshot: Snapshot): Snapshot => (defaultAgent ? { ...snapshot, defaultAgent } : snapshot);
@@ -94,16 +107,29 @@ export function liveHandlers(
     refresh = () => {};
     failure = undefined;
     defaultAgent = undefined;
+    updates = [];
+    skillChecks++;
     active = next;
     // a panel left drawing the previous worktree would offer actions on files that are no longer focused
     if (!next) { post(EMPTY); return; }
     stream = new AbortController();
-    ({ refresh } = streamSnapshots(next, post, stream.signal, { agentSteno, failure: () => failure, log: line => orca.log(line) }));
+    ({ refresh } = streamSnapshots(next, post, stream.signal, { agentSteno, failure: () => failure, updates: () => updates, log: line => orca.log(line) }));
+    // a worktree that is not set up has no skills to check; the check runs when it becomes set up
+    let setUp = false;
+    const followSetUp = () => {
+      const now = next.server.tree !== undefined && !next.server.tree.notSetUp;
+      if (now && !setUp) void checkSkillsOf(next);
+      if (!now && setUp) { updates = []; skillChecks++; }
+      setUp = now;
+    };
+    const off = next.server.onChange(followSetUp);
+    stream.signal.addEventListener('abort', off, { once: true });
+    followSetUp();
     // a steno installed since the last worktree, or a PATH changed with it, shows on the next focus
     void recheck();
     void loadAgent(next.folder);
   });
-  const current = async () => (active ? withAgent(await buildSnapshot(active, agentSteno(), failure)) : EMPTY);
+  const current = async () => (active ? withAgent(await buildSnapshot(active, agentSteno(), failure, updates)) : EMPTY);
   const rowAt = async (at: Active, key: string | undefined) => {
     const { specRows, steeringRows } = await buildSnapshot(at, agentSteno());
     return [...specRows, ...steeringRows].find(r => r.key === key);
@@ -123,7 +149,7 @@ export function liveHandlers(
       'steno.recheck': async () => { await recheck(); return current(); },
       'steno.act': async request => {
         const { action } = request;
-        if (action !== 'restart' && action !== 'open' && action !== 'newSpec' && action !== 'setUp' && action !== 'chooseAgent'
+        if (action !== 'restart' && action !== 'open' && action !== 'newSpec' && action !== 'setUp' && action !== 'chooseAgent' && action !== 'refreshSkills'
           && !CHANGES.includes(action) && !HANDOFF_ACTIONS.includes(action)) {
           return stub['steno.act'](request);
         }
@@ -132,6 +158,13 @@ export function liveHandlers(
         if (action === 'newSpec') return { form: 'newSpec', choices: launchable() };
         if (action === 'setUp') return setUpChoices(orca, active, run);
         if (action === 'chooseAgent') return { form: 'defaultAgent', choices: launchable() };
+        if (action === 'refreshSkills') {
+          const at = active;
+          const result = await refreshWorktreeSkills(orca, at, run);
+          // a refused refresh wrote nothing, but checking again keeps the notice true to the files
+          void checkSkillsOf(at);
+          return result;
+        }
         if (HANDOFF_ACTIONS.includes(action)) {
           const handoff = handoffFor(await rowAt(active, request.key), action);
           if (!handoff) return { nothing: 'That row does not offer this action any more.' };
@@ -187,6 +220,7 @@ export function liveHandlers(
           const result = request.form === 'newSpec'
             ? await createSpec(orca, active, run, request.answers, undefined, copy)
             : await setUpWorktree(orca, active, run, request.answers);
+          if (request.form === 'setUp') void checkSkillsOf(active);
           refresh();
           return result;
         }

@@ -14,7 +14,7 @@ import { AgentPick, DefaultAgentPick, DismissButton, NewSpecForm, RefusalBar, Re
 import { Icon, StenoMark } from './icons.js';
 import { RowMenu, type MenuAt } from './menu.js';
 import { RowView } from './row.js';
-import { actionLabel, agentLine, agentStenoWarning, reopenTarget, rowPress, START_EXPANDED, toggled, visibleRows } from './rows.js';
+import { actionLabel, agentLine, agentStenoWarning, reopenTarget, rowPress, skillsWarnings, START_EXPANDED, toggled, visibleRows } from './rows.js';
 import './panel.css';
 
 /** What the last action led to, when it is worth a line: there was nothing to do. A refusal gets its own bar. */
@@ -75,10 +75,10 @@ function Panel() {
     setUnknown({ label, fresh: false });
     void refetch(label);
   }, [refetch]);
-  const act = useCallback(async (key: string, action: PanelAction | 'restart' | 'chooseAgent') => {
+  const act = useCallback(async (key: string, action: PanelAction | 'restart' | 'chooseAgent' | 'refreshSkills') => {
     setMenu(undefined);
     setUnknown(undefined);
-    const label = action === 'restart' ? 'Restart' : action === 'chooseAgent' ? 'Change agent' : actionLabel(action, undefined);
+    const label = action === 'restart' ? 'Restart' : action === 'chooseAgent' ? 'Change agent' : action === 'refreshSkills' ? 'Refresh skills' : actionLabel(action, undefined);
     try { show(key, await orca.plugin.request('steno.act', { key, action }), action); } catch (err) { failed(label, err); }
   }, [show, failed]);
   // Cancel sends nothing, so the worker never runs the CLI or starts an agent for a form left unanswered
@@ -143,6 +143,15 @@ function Panel() {
           <div class="bar-actions"><button type="button" class="bar-button" disabled={checking} onClick={() => void recheck()}><Icon name="RefreshCw" size={13} />Re-check</button></div>
         </div>
       ) : null}
+      {skillsWarnings(snapshot).map(notice => (
+        <div key={notice.refresh ? 'skills' : 'newer-skills'} class="bar warning" role="status">
+          <Icon name="TriangleAlert" />
+          <span class="bar-text">{notice.text}</span>
+          {notice.refresh ? (
+            <div class="bar-actions"><button type="button" class="bar-button" onClick={() => void act('', 'refreshSkills')}><Icon name="RefreshCw" size={13} />Refresh skills</button></div>
+          ) : null}
+        </div>
+      ))}
       {unknown ? (
         <div class="bar danger" role="alert">
           <Icon name="TriangleAlert" />

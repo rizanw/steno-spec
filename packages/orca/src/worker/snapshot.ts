@@ -6,6 +6,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { listInstructions as listWith, panelRows, parentProject, readRefusal, type FolderReader, type InstructionFiles, type PanelRow } from '@steno/core/host';
 import { watchInstructions, type AgentSteno, type FolderServer } from '@steno/host';
+import type { UpdateFinding } from '@steno/core';
 import type { Snapshot } from '../shared/messages.js';
 import type { Active } from './worktree.js';
 
@@ -40,7 +41,7 @@ async function enclosingRows(server: FolderServer): Promise<PanelRow[]> {
  * One snapshot of the active worktree. `failure` is whatever the last request to steno threw; a refusal in it is
  * shown, anything else is not steno saying no and is left to the log.
  */
-export async function buildSnapshot(active: Active, agentSteno: AgentSteno, failure?: unknown): Promise<Snapshot> {
+export async function buildSnapshot(active: Active, agentSteno: AgentSteno, failure?: unknown, updates: UpdateFinding[] = []): Promise<Snapshot> {
   const { server, folder } = active;
   const instructions = await listInstructions(folder);
   // read after the listing, so a tree or diagnostics that changed while it ran are the ones drawn
@@ -49,7 +50,7 @@ export async function buildSnapshot(active: Active, agentSteno: AgentSteno, fail
   const rows = tree ? panelRows({ tree, diagnostics, instructions, enclosing }) : { specRows: [], steeringRows: [] };
   const specRows = enclosing !== undefined && active.enclosing ? [...rows.specRows, ...await enclosingRows(active.enclosing)] : rows.specRows;
   const refusal = readRefusal(failure);
-  return { specRows, steeringRows: rows.steeringRows, server: server.state, agentSteno, ...(refusal ? { refusal } : {}) };
+  return { specRows, steeringRows: rows.steeringRows, server: server.state, agentSteno, updates, ...(refusal ? { refusal } : {}) };
 }
 
 /** The window that gathers change signals into one post. */
@@ -60,6 +61,8 @@ export interface StreamOptions {
   agentSteno: () => AgentSteno;
   /** what the last request to steno threw, read on every post */
   failure?: () => unknown;
+  /** what is out of date in the worktree's skills as last checked, read on every post */
+  updates?: () => UpdateFinding[];
   throttleMs?: number;
   log?: (line: string) => void;
   /** for tests: how a snapshot is built and how the instruction files are watched */
@@ -88,7 +91,7 @@ export function streamSnapshots(active: Active, post: (snapshot: Snapshot) => vo
     lastPost = Date.now();
     sending = sending.then(async () => {
       if (signal.aborted) return;
-      const snapshot = await build(active, options.agentSteno(), options.failure?.());
+      const snapshot = await build(active, options.agentSteno(), options.failure?.(), options.updates?.());
       if (!signal.aborted) post(snapshot);
     }).catch(err => log(`steno: snapshot of ${active.folder} failed: ${err instanceof Error ? err.message : String(err)}`));
   };

@@ -1,5 +1,5 @@
 // The "more" sheet with every action of one row, and the bars above the rows that say something is off: the
-// connection is being re-made, the server stopped, or the agents' `steno` does not match.
+// connection is being re-made, the server stopped, the agents' `steno` does not match, or the skills are out of date.
 import type { PluginTheme } from '@getpaseo/plugin';
 import type { PluginSubscriptionState } from '@getpaseo/plugin/client';
 import { Icon, Modal } from '@getpaseo/plugin/client/ui';
@@ -7,8 +7,8 @@ import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { Action, PanelSnapshot, Row } from '../shared/contracts';
 import type { Picker } from './commands';
-import { actionLabel, agentStenoWarning } from './model';
-import { Button } from './row';
+import { actionLabel, agentStenoWarning, skillsWarnings } from './model';
+import { Button, IconButton } from './row';
 
 export interface ActionSheetProps { row: Row | undefined; theme: PluginTheme; onClose(): void; onAction(row: Row, action: Action): void }
 
@@ -73,9 +73,9 @@ function Bar({ theme, color, icon, text, children }: { theme: PluginTheme; color
   );
 }
 
-export interface StatusBarsProps { snapshot: PanelSnapshot | undefined; state: PluginSubscriptionState; theme: PluginTheme; onRestart(): void }
+export interface StatusBarsProps { snapshot: PanelSnapshot | undefined; state: PluginSubscriptionState; theme: PluginTheme; onRestart(): void; onRefreshSkills(): void }
 
-export function StatusBars({ snapshot, state, theme, onRestart }: StatusBarsProps) {
+export function StatusBars({ snapshot, state, theme, onRestart, onRefreshSkills }: StatusBarsProps) {
   const { colors } = theme;
   const bars: ReactNode[] = [];
   // before the first snapshot the panel shows Paseo's loading state instead
@@ -89,5 +89,12 @@ export function StatusBars({ snapshot, state, theme, onRestart }: StatusBarsProp
   }
   const warning = snapshot ? agentStenoWarning(snapshot.agentSteno) : undefined;
   if (warning) bars.push(<Bar key="agent-steno" theme={theme} color={colors.statusWarning} icon="TriangleAlert" text={warning} />);
+  for (const notice of snapshot ? skillsWarnings(snapshot) : []) {
+    bars.push(
+      <Bar key={notice.refresh ? 'skills' : 'newer-skills'} theme={theme} color={colors.statusWarning} icon="TriangleAlert" text={notice.text}>
+        {notice.refresh ? <IconButton icon="RefreshCw" label="Refresh Skills" theme={theme} onPress={onRefreshSkills} /> : null}
+      </Bar>,
+    );
+  }
   return <>{bars}</>;
 }

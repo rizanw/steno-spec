@@ -53,15 +53,24 @@ export const ChangeResult = z.object({
 });
 export type ChangeResult = z.infer<typeof ChangeResult>;
 
+/** What `steno update --check` found in the project's skills; the panel words it with core's wording. */
+export const UpdateFinding = z.object({
+  kind: z.enum(['newer-release', 'skills-outdated', 'cli-older-than-skills', 'agent-folder-differs']),
+  message: z.string(), command: z.string(), current: z.string().optional(), latest: z.string().optional(),
+  skills: z.array(z.string()).optional(), folder: z.string().optional(),
+});
+export type UpdateFinding = z.infer<typeof UpdateFinding>;
+
 export const ServerState = z.enum(['starting', 'running', 'stopped']);
 export type ServerState = z.infer<typeof ServerState>;
 
-/** Everything the panel draws, pushed whole on every change. `intent` rides in one push only. */
+/** Everything the panel draws, pushed whole on every change. `intent` rides in one push only. `updates` is empty until the skills were checked. */
 export const PanelSnapshot = z.object({
   specRows: z.array(Row), steeringRows: z.array(Row),
   diagnostics: z.record(z.string(), z.array(Diagnostic)),
   server: ServerState,
   agentSteno: z.object({ found: z.boolean(), protocol: z.number().optional(), version: z.string().optional(), matches: z.boolean(), bundled: z.string() }),
+  updates: z.array(UpdateFinding),
   intent: Action.optional(),
 });
 export type PanelSnapshot = z.infer<typeof PanelSnapshot>;
@@ -124,6 +133,15 @@ export const listAgents = defineRpc({
 });
 
 export const setUp = defineRpc({ name: 'steno.set-up', input: z.object({ workspaceId, agents: z.array(z.string()) }), output: RpcOutcome });
+
+/** Reinstall the project's skills from the bundled CLI; a refusal (edited skills, a newer steno) is a value. */
+export const refreshSkills = defineRpc({
+  name: 'steno.refresh-skills', input: z.object({ workspaceId }),
+  output: z.discriminatedUnion('ok', [
+    z.object({ ok: z.literal(true), updated: z.array(z.string()), upToDate: z.literal(true).optional() }),
+    z.object({ ok: z.literal(false), error: StructuredError }),
+  ]),
+});
 
 export const intent = defineRpc({ name: 'steno.intent', input: z.object({ workspaceId, action: Action }), output: nothing });
 

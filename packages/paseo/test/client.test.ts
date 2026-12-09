@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ChangeOutcome, Row } from '../shared/contracts';
 import { changeFor, performChange, refusalProblems, reopenWording, successMessage, type ChangeRequest } from '../client/changes';
-import { actionLabel, agentStenoWarning, needsMore, rowButtons, toggled, visibleRows } from '../client/model';
+import { actionLabel, agentStenoWarning, needsMore, rowButtons, skillsWarnings, toggled, visibleRows } from '../client/model';
+import type { PanelSnapshot } from '../shared/contracts';
 
 const row = (key: string, parent?: string, extra: Partial<Row> = {}): Row =>
   ({ key, parent, depth: 0, kind: 'task', label: key, actions: [], ...extra });
@@ -30,10 +31,27 @@ describe("the warning about the agents' steno", () => {
   });
 
   it('names the exact version to install, whatever is wrong', () => {
-    expect(agentStenoWarning({ found: false, matches: false, bundled })).toBe(`Your coding agents have no steno command. Install it: ${install}`);
+    expect(agentStenoWarning({ found: false, matches: false, bundled })).toBe(`Your coding agents have no steno command. This plugin bundles 0.1.3. Install it: ${install}`);
     expect(agentStenoWarning({ found: true, protocol: 1, version: '0.1.1', matches: false, bundled })).toContain(`is 0.1.1, older than this plugin's 0.1.3. Install the current one: ${install}`);
-    expect(agentStenoWarning({ found: true, protocol: 2, version: '0.9.0', matches: false, bundled })).toContain(`speaks protocol 2, not this plugin's. Install the current one: ${install}`);
+    expect(agentStenoWarning({ found: true, protocol: 2, version: '0.9.0', matches: false, bundled })).toContain(`, 0.9.0, speaks protocol 2, not this plugin's 0.1.3. Install the current one: ${install}`);
     expect(agentStenoWarning({ found: true, matches: false, bundled })).toContain('an unknown protocol');
+  });
+});
+
+describe('the warnings about the skills', () => {
+  const snapshot = (updates: PanelSnapshot['updates']): PanelSnapshot => ({
+    specRows: [], steeringRows: [], diagnostics: {}, server: 'running', agentSteno: { found: true, matches: true, bundled: '0.2.0' }, updates,
+  });
+
+  it('shows nothing before the skills were checked or when they are current', () => {
+    expect(skillsWarnings(snapshot([]))).toEqual([]);
+  });
+
+  it('offers Refresh Skills for out-of-date skills, and sends a newer project to Paseo plugins', () => {
+    expect(skillsWarnings(snapshot([{ kind: 'skills-outdated', message: 'm', command: 'steno update', skills: ['steno-run'] }])))
+      .toEqual([{ text: 'steno skills in this project are out of date (steno-run).', refresh: true }]);
+    const [newer] = skillsWarnings(snapshot([{ kind: 'cli-older-than-skills', message: 'm', command: 'c' }]));
+    expect(newer).toEqual({ text: expect.stringContaining('Update the steno plugin from Paseo plugins'), refresh: false });
   });
 });
 

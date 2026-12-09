@@ -9,6 +9,7 @@ import * as contracts from '../shared/contracts';
 import { ChangeOutcome, PanelSnapshot } from '../shared/contracts';
 import { applyChange, STOPPED_MESSAGE } from '../server/changes';
 import { createPool } from '../server/pool';
+import { createSkillsChecks } from '../server/skills';
 import { streamPanel } from '../server/snapshot';
 
 const example = fileURLToPath(new URL('../../../examples/link-shortener', import.meta.url));
@@ -107,6 +108,24 @@ describe('the panel stream', () => {
     expect(row(events[0], 'spec:link-expiry')).toBeDefined();
   }, 30_000);
 
+  it('checks the skills once the project is set up, and again when asked', async () => {
+    const pool = createPool({ log: () => {} });
+    const events: PanelSnapshot[] = [];
+    const stop = new AbortController();
+    const checks = createSkillsChecks();
+    const dir = project();
+    let asked = 0;
+    const outdated = { kind: 'skills-outdated' as const, message: 'm', command: 'steno update', skills: ['steno-run'] };
+    await streamPanel(pool, { workspaceId: 'ws', directory: dir, signal: stop.signal, push: async s => { events.push(s); } },
+      { throttleMs: 1, log: () => {}, skillsChecks: checks, checkSkills: async () => (++asked === 1 ? [outdated] : []) });
+    await until(() => events.at(-1)!.updates.length === 1);
+    checks.recheck(dir);
+    await until(() => events.at(-1)!.updates.length === 0);
+    expect(asked).toBe(2);
+    stop.abort();
+    pool.dispose();
+  }, 30_000);
+
   it('gathers a burst of changes into one push', async () => {
     const dir = project();
     const p = plugin(dir);
@@ -203,6 +222,7 @@ describe('every contract', () => {
     expect(await ask('steno.list-agents', {})).toMatchObject({ agents: expect.arrayContaining([expect.objectContaining({ key: 'claude' })]) });
     expect(await ask('steno.new-spec', { kind: 'feature', name: 'search', writer: 'agent' })).toEqual({ ok: true, spec: 'search', phase: 'requirements' });
     expect(await ask('steno.set-up', { agents: [] })).toMatchObject({ ok: true });
+    expect(await ask('steno.refresh-skills', {})).toMatchObject({ ok: true });
     expect(await ask('steno.restart', {})).toEqual({});
 
     const sub = p.subscribe();

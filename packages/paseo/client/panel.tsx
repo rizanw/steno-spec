@@ -6,7 +6,7 @@ import { FlatList, Loading, useToast } from '@getpaseo/plugin/client/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { z } from 'zod';
-import { change, panel, restart, type Action, type PanelSnapshot, type Row, type StructuredError } from '../shared/contracts';
+import { change, panel, refreshSkills, restart, type Action, type PanelSnapshot, type Row, type StructuredError } from '../shared/contracts';
 import { nothingToPick, pickerFor, type Picker } from './commands';
 import { changeFor, performChange, successMessage, type ChangeRequest } from './changes';
 import { ReopenConfirm, Refusal } from './confirm';
@@ -18,6 +18,7 @@ import { NewSpecForm } from './new-spec';
 import { RowView } from './row';
 import { SetUpForm } from './set-up';
 import { ActionSheet, RowPicker, StatusBars } from './sheet';
+import { refreshedMessage, refreshRefusal } from './vendor/host.mjs';
 
 /** Kept by Paseo with the tab, so a reload or a reconnect reopens the same rows and the same file. */
 const TabState = z.object({ expanded: z.array(z.string()), open: z.string().nullable() });
@@ -46,12 +47,19 @@ export function StenoPanel({ workspaceId, tab, theme, layout, navigation }: Plug
   const showFailure = useCallback((err: unknown) => toast.error(`That didn't work: ${err instanceof Error ? err.message : String(err)}`), [toast]);
   const sendChange = useRpc(change);
   const sendRestart = useRpc(restart);
+  const sendRefresh = useRpc(refreshSkills);
 
   const rows = useMemo(() => (snapshot ? allRows(snapshot) : []), [snapshot]);
   const withChildren = useMemo(() => parents(rows), [rows]);
   const shown = useMemo(() => visibleRows(rows, tabState.expanded), [rows, tabState.expanded]);
 
   const onRestart = useCallback(() => { sendRestart({ workspaceId }).catch(err => showFailure(err)); }, [sendRestart, workspaceId, showFailure]);
+  const onRefreshSkills = useCallback(() => {
+    sendRefresh({ workspaceId }).then(outcome => {
+      if (outcome.ok) toast.show(refreshedMessage(outcome), { variant: 'success' });
+      else toast.error(refreshRefusal(outcome.error, 'paseo'));
+    }, err => showFailure(err));
+  }, [sendRefresh, workspaceId, toast, showFailure]);
 
   const confirm = useCallback((request: ChangeRequest) => new Promise<boolean>(resolve => {
     answer.current = resolve;
@@ -120,7 +128,7 @@ export function StenoPanel({ workspaceId, tab, theme, layout, navigation }: Plug
   );
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
-      <StatusBars snapshot={snapshot} state={state} theme={theme} onRestart={onRestart} />
+      <StatusBars snapshot={snapshot} state={state} theme={theme} onRestart={onRestart} onRefreshSkills={onRefreshSkills} />
       {openPath !== null ? (
         <DocumentView
           workspaceId={workspaceId} path={openPath} row={rows.find(r => r.path === openPath)} diagnostics={snapshot.diagnostics[openPath] ?? []}

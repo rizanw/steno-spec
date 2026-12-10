@@ -1,0 +1,17 @@
+/* Loaded only when scripts are off. Below Starlight's 50rem breakpoint the sidebar lives in a menu that a script
+   manages, so here it is shown as a plain list after the page content instead; wider screens keep the sidebar. */
+@media (max-width: 49.99rem) {
+  .sidebar { order: 1; }
+  .sidebar button[popovertarget='starlight__sidebar'] { display: none; }
+  .sidebar .sidebar-pane {
+    display: block;
+    position: static;
+    inset: auto;
+    width: auto;
+    overflow: visible;
+    border-top: 1px solid var(--sl-color-hairline-shade);
+    padding-bottom: 2rem;
+  }
+}
+/* With scripts off a diagram is never drawn, so its source is shown as a plain code block instead. */
+.sl-markdown-content pre.mermaid:not([data-processed]) { visibility: visible; text-align: start; padding: 1rem; border: 1px solid var(--sl-color-hairline-shade); }

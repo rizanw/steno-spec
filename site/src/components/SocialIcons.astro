@@ -1,0 +1,24 @@
+---
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+import { docLinks } from '../lib/landing-facts.js';
+import { docUrl } from '../lib/sidebar.js';
+
+// The header lists the main docs beside the GitHub icon, so a visitor on the landing page, which has no sidebar,
+// can reach them without search. Every doc would not fit beside the search box; the rest are in the sidebar.
+const MAIN = ['quickstart', 'agents', 'cli', 'concepts'].map(docUrl);
+const nav = docLinks.filter(({ href }) => MAIN.includes(href));
+const here = Astro.url.pathname;
+---
+
+<nav class="docs-nav" aria-label="Docs">
+  {nav.map(({ title, href }) => <a href={href} aria-current={here === href ? 'page' : undefined}>{title}</a>)}
+</nav>
+<Default />
+
+<style>
+  .docs-nav { display: flex; gap: 1.25rem; margin-inline-end: 0.75rem; }
+  .docs-nav a { color: var(--sl-color-gray-2); text-decoration: none; font-size: var(--sl-text-sm); font-weight: 600; white-space: nowrap; }
+  .docs-nav a:hover, .docs-nav a[aria-current='page'] { color: var(--sl-color-white); }
+  .docs-nav a:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 3px; }
+  @media (max-width: 85rem) { .docs-nav { display: none; } }
+</style>

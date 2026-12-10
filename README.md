@@ -23,10 +23,10 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="examples/link-shortener/TUTORIAL.md">Tutorial</a> ·
-  <a href="docs/getting-started.md">Getting started</a> ·
+  <a href="docs/quickstart.md">Quickstart</a> ·
   <a href="docs/concepts.md">Concepts</a> ·
   <a href="docs/cli.md">CLI reference</a> ·
-  <a href="docs/agents.md">Agents &amp; integrations</a> ·
+  <a href="docs/agents.md">Agents</a> ·
   <a href="packages/vscode/README.md">VS Code extension</a> ·
   <a href="packages/paseo/README.md">Paseo plugin</a> ·
   <a href="packages/orca/README.md">Orca plugin</a>
@@ -135,7 +135,7 @@ You can name any of `claude, codex, opencode, antigravity, cursor, copilot, gemi
 ```
 
 The [tutorial](examples/link-shortener/TUTORIAL.md) builds a feature on the example project in about
-half an hour. [Getting started](docs/getting-started.md) walks through every step, including quick
+half an hour. [Quickstart](docs/quickstart.md) walks through every step, including quick
 mode, bugfix specs and brainstorming.
 
 ## The workflow
@@ -160,7 +160,7 @@ approve    ↺ lint           ↺ lint        ↺ lint        ↺ next task     
            ↺ review?        ↺ review?     ↺ review?
            approve →        approve →     approve →
 
-↺ sends you back to revise the same stage; only approve moves to the next one.
+↺ sends you back to revise the same stage. Only approve moves to the next one.
 ```
 -->
 
@@ -217,15 +217,20 @@ grows, so what you build today keeps working.
 ## Docs
 
 - [Tutorial](examples/link-shortener/TUTORIAL.md): build a feature on the example project
-- [Getting started](docs/getting-started.md): install, a first spec from start to finish, quick mode, bugfixes
+- [Installation](docs/installation.md): the CLI, and the VS Code, Paseo and Orca plugins
+- [Set up your project](docs/setup.md): `steno init` and steering
+- [Quickstart](docs/quickstart.md): a first spec from start to finish, quick mode, bugfixes
 - [Concepts](docs/concepts.md): phases and gates, IDs, EARS, lint rules, context packets, steering
 - [CLI reference](docs/cli.md): every command and flag
-- [Agents & integrations](docs/agents.md): supported agents, VS Code, Paseo, Orca, EGM, coming from Kiro
+- [Agents](docs/agents.md): supported agents, handing a skill to one, adding an agent
+- [Extensions & plugins](docs/plugins.md): VS Code, Paseo and Orca, and building another integration
+- [EGM reviews](docs/egm.md): reviewing and brainstorming through EGM
+- [Coming from Kiro](docs/kiro.md): sharing Kiro's spec folders or importing a copy
 - [VS Code extension](packages/vscode/README.md): the sidebar, approvals, handing work to your agent
 - [Paseo plugin](packages/paseo/README.md): the steno panel in Paseo, approvals, handing work to an agent
 - [Orca plugin](packages/orca/README.md): the steno panel in Orca, approvals, handing work to an agent
 - [JSON contract](docs/json-contract.md): every shape `steno lsp` and `--json` return
-- [Why steno](docs/why.md): how it compares with Kiro, Spec Kit and EGM, and where the token savings come from
+- [FAQ](docs/faq.md): short answers on agents, models, token use, approvals and coming from Kiro
 - [Contributing](CONTRIBUTING.md): building from source, tests, commit messages, design principles
 
 ## License

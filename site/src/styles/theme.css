@@ -1,0 +1,93 @@
+/* The mark's palette (assets/steno.svg) carried into Starlight's colour variables, so the doc pages and the
+   landing page share one look: navy and blue for structure, ice for accents on dark, paper for plates. */
+/* Schibsted Grotesk (SIL Open Font License), self-hosted from Google Fonts. A variable font: one file per subset
+   serves every weight. Only the landing headlines use it; body text and the docs stay on the system font. */
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("/fonts/schibsted-grotesk-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("/fonts/schibsted-grotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --steno-display-font: "Schibsted Grotesk", var(--sl-font-system, system-ui), sans-serif;
+  --steno-navy: #102D55;
+  --steno-blue: #2C70C5;
+  --steno-ice: #77C4E8;
+  --steno-ice-2: #A8E1EF;
+  --steno-ice-3: #C6F0ED;
+  --steno-paper: #FFFBEA;
+  --steno-danger: #E2574C;
+  --steno-clear: #6FD08C;
+  /* Inline code set on a navy section: an ice wash, so it reads as code without a second plate. */
+  --steno-code-on-navy: hsla(205, 66%, 70%, 0.16);
+  /* A section title on the landing page: between the doc headline and the hero display. */
+  --steno-section-title: clamp(1.75rem, 1.2rem + 2vw, 2.6rem);
+
+  --sl-color-accent-low: #12305A;
+  --sl-color-accent: var(--steno-blue);
+  --sl-color-accent-high: var(--steno-ice-2);
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: hsl(214, 40%, 94%);
+  --sl-color-gray-2: hsl(214, 22%, 80%);
+  --sl-color-gray-3: hsl(214, 16%, 62%);
+  --sl-color-gray-4: hsl(214, 22%, 40%);
+  --sl-color-gray-5: hsl(214, 36%, 24%);
+  --sl-color-gray-6: hsl(214, 52%, 15%);
+  --sl-color-black: hsl(214, 58%, 10%);
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: var(--steno-ice-3);
+  --sl-color-accent: var(--steno-blue);
+  --sl-color-accent-high: var(--steno-navy);
+  --sl-color-white: hsl(214, 68%, 14%);
+  --sl-color-gray-1: hsl(214, 50%, 20%);
+  --sl-color-gray-2: hsl(214, 30%, 28%);
+  --sl-color-gray-3: hsl(214, 18%, 40%);
+  --sl-color-gray-4: hsl(214, 14%, 58%);
+  --sl-color-gray-5: hsl(214, 22%, 82%);
+  --sl-color-gray-6: hsl(214, 40%, 95%);
+  --sl-color-gray-7: hsl(214, 50%, 98%);
+  --sl-color-black: #ffffff;
+}
+
+::selection { background: var(--steno-ice-2); color: var(--steno-navy); }
+
+/* The one arrow on the site: a pixel arrow on the mark's grid, drawn in the link's colour. Links that lead on to
+   another page carry it through the `go` class. */
+a.go::after {
+  content: '';
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-inline-start: 0.35em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 3h4V1h1v1h1v1h1v2H6v1H5v1H4V5H0z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath d='M0 3h4V1h1v1h1v1h1v2H6v1H5v1H4V5H0z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* The browser's own ring is 1px and faint; these links are often a page's only controls. */
+a.go:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 3px; }
+
+/* Starlight spaces the logo from the site name by the content padding (1.5rem); the mark already carries empty
+   pixels inside its frame, so that reads as two separate things. Pull the name in to sit beside the mark. */
+.site-title { gap: 0.4rem; }
+
+/* Starlight's defaults (an 18.75rem sidebar each side, a 45rem column) leave the docs' wide tables and code blocks
+   cramped while both sidebars sit half empty: the longest sidebar label fits in 16rem. Reading copy keeps its own
+   60ch limit (prose.css), so the wider column goes to tables, code and diagrams, not to longer lines. The right
+   sidebar takes the same width variable as its minimum. */
+:root {
+  --sl-sidebar-width: 16rem;
+  --sl-content-width: 52rem;
+}

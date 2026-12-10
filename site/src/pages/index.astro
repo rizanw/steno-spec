@@ -1,0 +1,27 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Agents from '../components/landing/Agents.astro';
+import Faq from '../components/landing/Faq.astro';
+import Links from '../components/landing/Links.astro';
+import Stages from '../components/landing/Stages.astro';
+import { scriptJson, softwareApplication } from '../lib/jsonld.js';
+import { pkg } from '../lib/landing-facts.js';
+
+// Starlight would title the page "steno | steno"; the description makes a better tab and search result.
+const head = [
+  { tag: 'title' as const, content: `steno: ${pkg.description.split(': ')[0]}` },
+  { tag: 'script' as const, attrs: { type: 'application/ld+json' }, content: scriptJson(softwareApplication(pkg, new URL('/', Astro.site).href)) },
+];
+
+// A `hero` makes Starlight render its Hero component, which the site replaces with
+// `components/landing/Hero.astro`, instead of a page title above the content.
+---
+
+<StarlightPage frontmatter={{ title: 'steno', description: pkg.description, template: 'splash', hero: { title: 'steno' }, head }} hasSidebar={false}>
+  <div class="not-content">
+    <Stages />
+    <Agents />
+    <Faq />
+    <Links />
+  </div>
+</StarlightPage>

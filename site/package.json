@@ -1,0 +1,27 @@
+{
+  "name": "steno-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "check": "node scripts/check.mjs",
+    "preview": "astro preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "fast-check": "^4.11.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "^7.3.10",
+    "@astrojs/sitemap": "^3.7.7",
+    "@astrojs/starlight": "^0.43.2",
+    "astro": "^7.4.14",
+    "github-slugger": "^2.0.0",
+    "mermaid": "^12.4.1"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

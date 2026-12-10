@@ -1,0 +1,10 @@
+/* Reading copy stays near 70 characters a line (a `ch` is a digit wide, wider than an average letter); tables and
+   code keep the full column, since their rows are scanned rather than read. */
+.sl-markdown-content :is(p, li, blockquote) { max-width: 60ch; }
+.sl-markdown-content p, .sl-markdown-content li { text-wrap: pretty; }
+.sl-markdown-content :is(h1, h2, h3, h4), h1#_top { text-wrap: balance; }
+/* A diagram is drawn by script after load; the source text is kept out of sight until then so it does not flash. */
+.sl-markdown-content pre.mermaid { background: none; border: 0; padding: 0; text-align: center; overflow-x: auto; }
+.sl-markdown-content pre.mermaid:not([data-processed]) { visibility: hidden; }
+/* Mermaid could not load or draw it: the source is shown as a plain code block, as with scripts off. */
+.sl-markdown-content pre.mermaid[data-processed='failed'] { text-align: start; padding: 1rem; border: 1px solid var(--sl-color-hairline-shade); }

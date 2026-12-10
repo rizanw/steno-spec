@@ -1,0 +1,102 @@
+---
+// The four stages as one track, drawn as a spec part-way through: each lamp is the gate into its stage, and it
+// clears only when lint has no errors and a person approves the stage before it. The wording follows the skills
+// table and "Phases and gates" in docs/concepts.md.
+const stages = [
+  { name: 'Requirements', job: 'User stories with EARS acceptance criteria (WHEN … THE … SHALL).', signal: 'start', label: 'starts with steno-spec' },
+  { name: 'Design', job: 'One traced section per component or concern.', signal: 'clear', label: 'open: requirements approved' },
+  { name: 'Tasks', job: 'An ordered list of tasks, each traced back to requirements and design.', signal: 'held', label: 'waits for design approval' },
+  { name: 'Execute', job: "One task at a time, from a packet of just that task's context.", signal: 'held', label: 'waits for tasks approval' },
+];
+---
+
+<section class="stages" aria-labelledby="stages-title">
+  <div class="head">
+    <h2 id="stages-title">Four stages, three gates</h2>
+    <div class="text">
+      <p>A spec is three Markdown files: <code>requirements.md</code>, <code>design.md</code> and <code>tasks.md</code>. Lint errors block approval, and only you approve with <code>steno approve</code>.</p>
+    </div>
+  </div>
+  <ol class="track">
+    {stages.map(({ name, job, signal, label }) => (
+      <li class="block">
+        <h3>{name}</h3>
+        <div class="signal" aria-hidden="true"><span class:list={['lamp', signal]}></span></div>
+        <p class="gate-label">{label}</p>
+        <p class="job">{job}</p>
+      </li>
+    ))}
+  </ol>
+  <p class="more"><a class="go" href="/docs/concepts/#phases-and-gates">How the gates work</a></p>
+</section>
+
+<script>
+  // Light the start and cleared signals in order the first time the track comes into view.
+  const track = document.querySelector<HTMLElement>('.stages .track');
+  if (track && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    track.classList.add('armed');
+    const seen = new IntersectionObserver(entries => {
+      if (!entries.some(e => e.isIntersecting)) return;
+      track.classList.add('run');
+      seen.disconnect();
+    }, { threshold: 0.3 });
+    seen.observe(track);
+  }
+</script>
+
+<style>
+  .stages {
+    background: var(--steno-navy);
+    color: var(--steno-paper);
+    padding: clamp(2rem, 5vw, 3.5rem) clamp(1.25rem, 4vw, 3rem);
+    margin-block: clamp(2rem, 6vw, 4.5rem);
+  }
+  :global(:root:not([data-theme='light'])) .stages { border: 1px solid hsl(205, 60%, 52%); }
+  .head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 1rem 3rem; align-items: end; }
+  h2 { color: var(--steno-paper); font-family: var(--steno-display-font); font-size: var(--steno-section-title); line-height: 1.1; letter-spacing: -0.02em; font-weight: 800; text-wrap: balance; margin: 0; }
+  .text p { margin: 0; color: var(--steno-ice-3); line-height: 1.6; max-width: 54ch; text-wrap: pretty; }
+  .text p + p { margin-top: 0.75rem; }
+  .stages code { background: var(--steno-code-on-navy); color: var(--steno-paper); padding: 0.1em 0.35em; font-size: 0.9em; }
+  .track {
+    list-style: none;
+    margin: clamp(2rem, 4vw, 3rem) 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    position: relative;
+  }
+  /* Each block has its own length of rail, broken before the next signal, and its lamp stands on a short post
+     above the rail, as on a signal box diagram. */
+  /* The heading comes first in the markup so a screen reader meets the stage before its signal; the eye meets the
+     lamp first, then the stage name, then the signal's state. */
+  .block { position: relative; padding-right: 1.5rem; margin: 0; display: flex; flex-direction: column; }
+  .signal { order: -2; position: relative; height: 2.5rem; }
+  .signal::before { content: ''; position: absolute; left: 0.55rem; top: 1.5rem; width: 4px; height: 0.75rem; background: var(--steno-ice-2); }
+  .signal::after { content: ''; position: absolute; left: 0; right: 0.5rem; top: 2.25rem; height: 4px; background: var(--steno-ice); }
+  .gate-label { margin: 0.35rem 0 0; font-size: var(--sl-text-xs); font-weight: 600; color: var(--steno-ice-2); }
+  .lamp { display: block; width: 1.5rem; height: 1.5rem; transition: background-color 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .lamp.start { background: var(--steno-blue); }
+  .lamp.clear { background: var(--steno-clear); }
+  .lamp.held { background: var(--steno-danger); }
+  /* With scripts on, the start and cleared lamps wait unlit until the track is in view, then light in order. The
+     lamps' resting state is lit, so without scripts or with reduced motion nothing waits. */
+  .track.armed .lamp.start, .track.armed .lamp.clear { background: hsl(214, 52%, 26%); }
+  .track.run .lamp.start { background: var(--steno-blue); transition-delay: 150ms; }
+  .track.run .lamp.clear { background: var(--steno-clear); transition-delay: 750ms; }
+  h3 { margin: 0.75rem 0 0; color: var(--steno-paper); font-size: var(--sl-text-2xl); font-weight: 700; letter-spacing: -0.01em; }
+  .job { margin: 0.5rem 0 0; color: var(--steno-ice-3); line-height: 1.55; max-width: 26ch; text-wrap: pretty; }
+  .more { margin: 2rem 0 0; }
+  .more a { color: var(--steno-ice-2); text-underline-offset: 0.2em; font-weight: 600; display: inline-block; padding-block: 0.5rem; }
+  @media (max-width: 50rem) {
+    .head { grid-template-columns: minmax(0, 1fr); }
+    /* On a phone the track runs down the page; the rail starts at the first lamp and follows them on the left. */
+    .track { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; padding-left: 2.25rem; }
+    .track::before { content: ''; position: absolute; left: 0.55rem; top: 0.75rem; bottom: 0; width: 4px; background: var(--steno-ice); }
+    .signal { height: 1.5rem; }
+    .signal::before, .signal::after { display: none; }
+    .lamp { box-shadow: 0 0 0 4px var(--steno-navy); position: relative; }
+    .block { padding-right: 0; }
+    .signal { position: absolute; left: -2.25rem; top: 0; }
+    h3 { margin-top: 0; line-height: 1.5rem; }
+  }
+</style>

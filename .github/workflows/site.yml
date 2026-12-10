@@ -1,0 +1,36 @@
+name: Site
+
+# Builds and checks the website for a pull request that changes what it is made from. The CLI's package.json gives
+# the landing page its name, description and licence; the root package.json holds tools the site build resolves,
+# such as vite. A change elsewhere starts nothing, so the site is not built on three systems by every change.
+on:
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'site/**'
+      - 'packages/cli/package.json'
+      - 'assets/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/site.yml'
+      - '.github/workflows/site-publish.yml'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version comes from packageManager in package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter steno-site test
+      # The build itself fails on a doc it cannot turn into a page, naming the file.
+      - run: pnpm --filter steno-site build
+      - run: pnpm --filter steno-site check

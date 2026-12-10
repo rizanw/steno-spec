@@ -1,0 +1,66 @@
+---
+import { agents } from '../../lib/landing-facts.js';
+
+// The editor integrations, each linking to the store it is installed from. The wording follows docs/plugins.md.
+// A second store, such as Open VSX for the editors that cannot use Microsoft's, is a quiet link in the description
+// so each row keeps one arrow.
+const editors: { name: string; href: string; what: string; also?: { store: string; href: string; for: string } }[] = [
+  {
+    name: 'VS Code', href: 'https://marketplace.visualstudio.com/items?itemName=rzndwb.steno-vscode',
+    what: 'Your specs in your code editor sidebar, with lint problems right on the line.',
+    also: { store: 'Open VSX', href: 'https://open-vsx.org/extension/rzndwb/steno-vscode', for: 'Cursor, Windsurf, Trae and VSCodium' },
+  },
+  { name: 'Paseo', href: 'https://paseo.sh/plugins/rizanw/steno', what: 'Your specs in Paseo tab in every workspace. steno drafts the prompt in your agent’s chat box and you press send.' },
+  { name: 'Orca', href: 'https://orca.dev/plugins/rizanw/steno-spec', what: 'Your specs in Orca panel beside each branch. steno opens your agent there with the prompt already typed.' },
+];
+---
+
+<section class="agents" aria-labelledby="agents-title">
+  <div>
+    <h2 id="agents-title">Runs in the agent you already use</h2>
+    <p class="lead">steno comes as a set of skills, and these agents can load them:</p>
+    <ul class="names">
+      {agents.map(name => <li>{name}</li>)}
+    </ul>
+    <p class="lead">Using an agent that isn’t listed? steno also writes its instructions to <code>AGENTS.md</code>, a file most coding agents read on their own.</p>
+    <p class="more"><a class="go" href="/docs/agents/#supported-agents">Agent keys and skills folders</a></p>
+  </div>
+  <div>
+    <h3>In your editor</h3>
+    <p class="lead">Check lint problems, approve a stage or tick off a task without switching to a terminal. When there is writing to do, steno hands the prompt to your agent.</p>
+    <ul class="editors">
+      {editors.map(({ name, href, what, also }) => (
+        <li>
+          <a class="go" href={href}>{name}</a>
+          <span>{what}{also && <> Also on <a href={also.href}>{also.store}</a> for {also.for}.</>}</span>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .agents {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 2.5rem clamp(2rem, 5vw, 4.5rem);
+    padding-block: clamp(1rem, 3vw, 2rem);
+  }
+  h2 { color: var(--sl-color-white); font-family: var(--steno-display-font); font-size: var(--steno-section-title); line-height: 1.1; letter-spacing: -0.02em; font-weight: 800; text-wrap: balance; margin: 0; }
+  .lead { margin: 1rem 0 0; color: var(--sl-color-gray-2); line-height: 1.6; max-width: 46ch; }
+  .names { list-style: none; padding: 0; margin: 1rem 0 1.25rem; display: flex; flex-wrap: wrap; gap: 0.35rem 0; color: var(--sl-color-white); font-weight: 700; font-size: var(--sl-text-lg); }
+  .names li { margin: 0; }
+  .names li:not(:last-child)::after { content: '·'; color: var(--sl-color-accent); margin-inline: 0.6rem; font-weight: 400; }
+  h3 { margin: 0; color: var(--sl-color-white); font-size: var(--sl-text-2xl); font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+  .editors { list-style: none; padding: 0; margin: 0.75rem 0 0; }
+  .editors li { margin: 0; padding: 1rem 0; border-top: 1px solid var(--sl-color-gray-5); display: grid; gap: 0.3rem; }
+  .editors li:last-child { border-bottom: 1px solid var(--sl-color-gray-5); }
+  .editors a.go { color: var(--sl-color-white); font-weight: 700; font-size: var(--sl-text-lg); text-decoration: none; }
+  .editors a.go:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+  .editors span a { color: var(--sl-color-text-accent); text-underline-offset: 0.2em; }
+  .editors span { color: var(--sl-color-gray-2); line-height: 1.55; }
+  code { font-size: 0.9em; }
+  .more { margin: 1.25rem 0 0; }
+  .more a { color: var(--sl-color-text-accent); text-underline-offset: 0.2em; font-weight: 600; display: inline-block; padding-block: 0.5rem; }
+  @media (max-width: 50rem) { .agents { grid-template-columns: minmax(0, 1fr); } }
+</style>

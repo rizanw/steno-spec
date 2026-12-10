@@ -59,7 +59,7 @@ body:
       description: Which agent ran the steno skills, if any.
       options:
         - Claude Code
-        - OpenAI Codex CLI
+        - OpenAI Codex
         - OpenCode
         - Google Antigravity
         - Cursor

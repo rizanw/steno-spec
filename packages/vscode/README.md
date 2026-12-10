@@ -21,7 +21,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="https://github.com/rizanw/steno-spec/blob/main/examples/link-shortener/TUTORIAL.md">Tutorial</a> ·
-  <a href="https://github.com/rizanw/steno-spec/blob/main/docs/getting-started.md">Getting started</a> ·
+  <a href="https://github.com/rizanw/steno-spec/blob/main/docs/quickstart.md">Quickstart</a> ·
   <a href="https://github.com/rizanw/steno-spec/blob/main/docs/concepts.md">Concepts</a> ·
   <a href="https://github.com/rizanw/steno-spec/blob/main/docs/cli.md">CLI reference</a>
 </p>
@@ -45,7 +45,7 @@ Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/i
 code --install-extension rzndwb.steno-vscode
 ```
 
-In Cursor, Windsurf, VSCodium and other editors that use Open VSX, search for **steno spec** in the
+In Cursor, Windsurf, Trae, VSCodium and other editors that use Open VSX, search for **steno spec** in the
 Extensions view, or get it from [Open VSX](https://open-vsx.org/extension/rzndwb/steno-vscode).
 
 Open a folder that already has a `.steno/` directory. If it doesn't have one yet, choose
@@ -151,10 +151,12 @@ work to an agent, choosing the agent and setting up steno wait until you trust t
 ## Docs
 
 - [Tutorial](https://github.com/rizanw/steno-spec/blob/main/examples/link-shortener/TUTORIAL.md): build a feature on the example project
-- [Getting started](https://github.com/rizanw/steno-spec/blob/main/docs/getting-started.md): install, a first spec from start to finish, quick mode, bugfixes
+- [Quickstart](https://github.com/rizanw/steno-spec/blob/main/docs/quickstart.md): a first spec from start to finish, quick mode, bugfixes
 - [Concepts](https://github.com/rizanw/steno-spec/blob/main/docs/concepts.md): phases and gates, IDs, EARS, lint rules, context packets, steering
 - [CLI reference](https://github.com/rizanw/steno-spec/blob/main/docs/cli.md): every command and flag
-- [Agents & integrations](https://github.com/rizanw/steno-spec/blob/main/docs/agents.md): supported agents, EGM, coming from Kiro
+- [Agents](https://github.com/rizanw/steno-spec/blob/main/docs/agents.md): supported agents
+- [EGM reviews](https://github.com/rizanw/steno-spec/blob/main/docs/egm.md): reviewing through EGM
+- [Coming from Kiro](https://github.com/rizanw/steno-spec/blob/main/docs/kiro.md): using steno on Kiro's specs
 - [JSON contract](https://github.com/rizanw/steno-spec/blob/main/docs/json-contract.md): what the bundled language server returns
 
 ## License

@@ -2,7 +2,7 @@
 
 **Protocol version: 1**
 
-This document describes every JSON shape that the steno language server (`steno lsp`) and the steno commands run with `--json` return. Editor plugins, scripts and CI jobs can rely on it. Each steno release speaks exactly one protocol version; `steno --version` prints it, for example `0.1.2 (protocol 1)`.
+This document describes every JSON shape that the steno language server (`steno lsp`) and the steno commands run with `--json` return. Editor plugins, scripts and CI jobs can rely on it. Each steno release speaks exactly one protocol version, and `steno --version` prints it, for example `0.1.2 (protocol 1)`.
 
 ## Compatibility rules
 
@@ -147,7 +147,7 @@ The state of the spec after a change.
 | `spec?` | `string` | The spec checked; absent for `steno steer lint`. |
 | `diagnostics` | `Diagnostic[]` | |
 
-Lint errors are returned as this list, never as a StructuredError; the command then exits with code 2.
+Lint errors are returned as this list, never as a StructuredError, and the command then exits with code 2.
 
 ### Diagnostic
 

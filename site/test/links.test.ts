@@ -86,6 +86,17 @@ describe('rewriteMarkdown', () => {
     ].join('\n'));
   });
 
+  it('leaves indented code alone but rewrites the indented text of a list item', () => {
+    const md = ['Before.', '', '    [indented](missing.md)', '', '- item', '', '    [continued](cli.md)', '', 'After [x](cli.md).'].join('\n');
+    expect(rewriteMarkdown(md, 'docs/faq.md', env())).toBe(
+      ['Before.', '', '    [indented](missing.md)', '', '- item', '', '    [continued](/cli/)', '', 'After [x](/cli/).'].join('\n'));
+  });
+
+  it('passes every link address through finish, the ones left unchanged included, but no address in code', () => {
+    const md = '[a](cli.md#x) [b](#here) [c](https://example.com) `[d](#code)`';
+    expect(rewriteMarkdown(md, 'docs/faq.md', env(), h => `<${h}>`)).toBe('[a](</cli/#x>) [b](<#here>) [c](<https://example.com>) `[d](#code)`');
+  });
+
   it('fails naming the doc and the href of a link to a file that does not exist', () => {
     expect(() => rewriteMarkdown('[gone](gone.md)', 'docs/cli.md', env())).toThrow(/docs\/cli\.md.*"gone\.md"/);
   });

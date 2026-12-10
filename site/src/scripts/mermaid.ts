@@ -40,6 +40,8 @@ if (blocks.length) {
   });
   if (draw) {
     await draw().catch(fallback);
-    new MutationObserver(() => void draw().catch(fallback)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    // A redraw waits for the one before it: two Mermaid runs over the same blocks at once can fail and drop the diagrams.
+    let drawing = Promise.resolve();
+    new MutationObserver(() => { drawing = drawing.then(draw).catch(fallback); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 }

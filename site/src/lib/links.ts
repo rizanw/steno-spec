@@ -36,30 +36,55 @@ export function rewriteLink(href: string, from: string, env: LinkEnv): LinkTarge
 // matched so they are skipped; images (`![alt](src)`) are not links and are left as they are.
 const TOKEN = /(`+)[\s\S]*?\1|(?<!!)(\[(?:[^\]\\]|\\.)*\]\()(\s*)(<[^>]*>|[^\s)]+)|^( {0,3}\[[^\]]+\]:[ \t]*)(<[^>]*>|\S+)/gm;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const INDENTED = /^( {4}|\t)/;
+const LIST_ITEM = /^ {0,3}([-*+]|\d+[.)])(\s|$)/;
 
-/** Rewrite every link in a Markdown text, leaving code alone; a link to a file that does not exist throws. */
-export function rewriteMarkdown(md: string, from: string, env: LinkEnv): string {
+/**
+ * Rewrite every link in a Markdown text, leaving code alone; a link to a file that does not exist throws. `finish`
+ * gets each link's final address, the ones left as they are included, for a caller that must change them all.
+ */
+export function rewriteMarkdown(md: string, from: string, env: LinkEnv, finish: (href: string) => string = h => h): string {
   const fix = (href: string): string => {
     const bracketed = href.startsWith('<') && href.endsWith('>');
-    const target = rewriteLink(bracketed ? href.slice(1, -1) : href, from, env);
+    const raw = bracketed ? href.slice(1, -1) : href;
+    const target = rewriteLink(raw, from, env);
     if (target.kind === 'missing') throw new Error(`${from}: link "${href}" points to ${target.path}, which does not exist`);
-    if (target.kind === 'external') return href;
-    return bracketed ? `<${target.href}>` : target.href;
+    const done = finish(target.kind === 'external' ? raw : target.href);
+    return bracketed ? `<${done}>` : done;
   };
   const prose = (text: string) => text.replace(TOKEN, (m, ticks, open, sp, href, lead, defHref) =>
     ticks ? m : open ? open + sp + fix(href) : lead + fix(defHref));
   const lines = md.split('\n');
   const out: string[] = [];
   let chunk: string[] = [];
+  const flush = () => { if (chunk.length) out.push(...prose(chunk.join('\n')).split('\n')); chunk = []; };
+  // Indented code starts after a blank line. Inside a list, indented lines are usually the item's own text, so they
+  // are read as prose there; a list ends at a blank line followed by unindented text.
+  let blank = true;
+  let inList = false;
   for (let i = 0; i < lines.length; i++) {
-    const open = FENCE.exec(lines[i]);
-    if (!open) { chunk.push(lines[i]); continue; }
-    out.push(...prose(chunk.join('\n')).split('\n')); chunk = [];
-    out.push(lines[i]);
-    const close = open[1][0].repeat(open[1].length);
-    while (++i < lines.length) { out.push(lines[i]); if (lines[i].trim().startsWith(close)) break; }
+    const line = lines[i];
+    const open = FENCE.exec(line);
+    if (open) {
+      flush();
+      out.push(line);
+      const close = open[1][0].repeat(open[1].length);
+      while (++i < lines.length) { out.push(lines[i]); if (lines[i].trim().startsWith(close)) break; }
+      blank = false;
+    } else if (line.trim() === '') { chunk.push(line); blank = true; }
+    else if (blank && !inList && INDENTED.test(line)) {
+      flush();
+      out.push(line);
+      while (i + 1 < lines.length && (INDENTED.test(lines[i + 1]) || lines[i + 1].trim() === '')) out.push(lines[++i]);
+      blank = lines[i].trim() === '';
+    } else {
+      if (LIST_ITEM.test(line)) inList = true;
+      else if (blank && !INDENTED.test(line)) inList = false;
+      chunk.push(line);
+      blank = false;
+    }
   }
-  if (chunk.length) out.push(...prose(chunk.join('\n')).split('\n'));
+  flush();
   return out.join('\n');
 }
 

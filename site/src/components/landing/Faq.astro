@@ -24,34 +24,46 @@ const entries = await Promise.all(faq.map(async ({ question, answerMd }) => ({ q
 <section class="faq" id="faq" aria-labelledby="faq-title">
   <h2 id="faq-title">Questions</h2>
   <div class="list">
+    {/* A heading holding a button rather than <details>: a heading inside <summary> is hidden from screen readers'
+        list of headings. Every answer starts open, and stays open without scripts. */}
     {entries.map(({ question, id, html }) => (
-      <details open>
-        <summary><h3 id={id}>{question}</h3></summary>
-        <div class="answer" set:html={html} />
-      </details>
+      <div class="item">
+        <h3 id={id}><button type="button" class="q" aria-expanded="true" aria-controls={`${id}-answer`}>{question}</button></h3>
+        <div class="answer" id={`${id}-answer`} set:html={html} />
+      </div>
     ))}
   </div>
 </section>
 
+<script>
+  for (const q of document.querySelectorAll<HTMLButtonElement>('.faq .q')) {
+    const answer = document.getElementById(q.getAttribute('aria-controls') ?? '');
+    q.addEventListener('click', () => {
+      const open = q.getAttribute('aria-expanded') !== 'true';
+      q.setAttribute('aria-expanded', String(open));
+      if (answer) answer.hidden = !open;
+    });
+  }
+</script>
+
 <style>
   .faq { padding-block: clamp(2rem, 5vw, 3.5rem) 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); gap: 1.5rem clamp(2rem, 5vw, 4.5rem); align-items: start; }
   h2 { color: var(--sl-color-white); font-family: var(--steno-display-font); font-size: var(--steno-section-title); line-height: 1.1; letter-spacing: -0.02em; font-weight: 800; margin: 0; }
-  details { border-top: 1px solid var(--sl-color-gray-5); padding-block: 1.1rem; }
-  summary {
-    list-style: none;
+  .item { border-top: 1px solid var(--sl-color-gray-5); padding-block: 1.1rem; }
+  h3 { margin: 0; color: var(--sl-color-white); font-weight: 700; font-size: var(--sl-text-lg); line-height: 1.4; scroll-margin-top: calc(var(--sl-nav-height, 4rem) + 1rem); }
+  .q {
+    all: unset;
     cursor: pointer;
     display: grid;
     grid-template-columns: 0.6rem minmax(0, 1fr);
     gap: 0.9rem;
     align-items: baseline;
   }
-  h3 { margin: 0; color: var(--sl-color-white); font-weight: 700; font-size: var(--sl-text-lg); line-height: 1.4; scroll-margin-top: calc(var(--sl-nav-height, 4rem) + 1rem); }
-  summary::-webkit-details-marker { display: none; }
   /* A plain square, not a lamp: lamps mean a counted step or a gate elsewhere on the page. */
-  summary::before { content: ''; width: 0.6rem; height: 0.6rem; border: 2px solid var(--sl-color-gray-4); transform: translateY(-0.1rem); }
-  details[open] summary::before { background: var(--sl-color-gray-4); }
-  summary:hover::before { border-color: var(--sl-color-accent); }
-  summary:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 4px; }
+  .q::before { content: ''; width: 0.6rem; height: 0.6rem; border: 2px solid var(--sl-color-gray-4); transform: translateY(-0.1rem); }
+  .q[aria-expanded='true']::before { background: var(--sl-color-gray-4); }
+  .q:hover::before { border-color: var(--sl-color-accent); }
+  .q:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 4px; }
   .answer { padding-left: calc(0.6rem + 0.9rem); margin-top: 0.5rem; color: var(--sl-color-gray-2); line-height: 1.65; max-width: 60ch; }
   .answer :global(p) { margin: 0; text-wrap: pretty; }
   .answer :global(p + p) { margin-top: 0.75rem; }

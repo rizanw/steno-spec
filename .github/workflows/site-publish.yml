@@ -54,6 +54,9 @@ jobs:
           [ -n "$tag" ] || { echo "::error::no release tag (v<major>.<even minor>.<patch>) to publish"; exit 1; }
           git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null || { echo "::error::no tag $tag"; exit 1; }
           git checkout --quiet "refs/tags/$tag"
+          # A tag cut before the site existed holds no site/; pnpm's filter would then match nothing and every step
+          # would pass without running, leaving only a missing-path error at upload.
+          [ -f site/package.json ] || { echo "::error::$tag holds no site/ folder; publish a release made after the site was added"; exit 1; }
           echo "Publishing the site from $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v6

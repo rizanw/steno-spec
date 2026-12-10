@@ -25,6 +25,12 @@ describe('parseFaq', () => {
   });
 });
 
+describe('parseFaq, closing hashes', () => {
+  it('keeps a hash that ends the question and drops a closing sequence after a space', () => {
+    expect(parseFaq('## Does it work with C#\n\nYes.\n\n## Is it free? ##\n\nYes.\n').map(e => e.question)).toEqual(['Does it work with C#', 'Is it free?']);
+  });
+});
+
 describe('readFaq', () => {
   it('fails naming the file when it is missing or has no question', () => {
     expect(() => readFaq(undefined)).toThrow('docs/faq.md');

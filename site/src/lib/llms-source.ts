@@ -11,8 +11,10 @@ import { SIDEBAR_ORDER } from './sidebar.js';
 declare const __STENO_ROOT__: string;
 const ROOT = __STENO_ROOT__;
 
-// Site addresses such as `/cli/` become full URLs, since an assistant reads the file away from the site.
-const absolute = (md: string, site: URL) => md.replace(/\]\((\/[^)\s]*)/g, (_, p: string) => `](${new URL(p, site).href}`);
+// An assistant reads these files away from the site, and the full one joins every page, so a site address such as
+// `/cli/` becomes a full URL and an anchor on the same page gets that page's URL in front.
+const absolute = (page: string) => (href: string) =>
+  href.startsWith('#') ? page + href : href.startsWith('/') && !href.startsWith('//') ? new URL(href, page).href : href;
 
 export async function llmsSource(site: URL): Promise<{ info: SiteInfo; pages: Page[] }> {
   const env = repoLinkEnv(ROOT);
@@ -20,11 +22,9 @@ export async function llmsSource(site: URL): Promise<{ info: SiteInfo; pages: Pa
   // Sidebar order first, so the files read like the navigation; any other doc follows by name.
   const rank = (id: string) => { const i = SIDEBAR_ORDER.indexOf(id); return i < 0 ? SIDEBAR_ORDER.length : i; };
   entries.sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
-  const pages = entries.map(e => ({
-    title: e.data.title,
-    url: new URL(`/${e.id}/`, site).href,
-    description: e.data.description ?? '',
-    markdown: absolute(rewriteMarkdown(e.body ?? '', `docs/${e.id}.md`, env), site),
-  }));
+  const pages = entries.map(e => {
+    const url = new URL(`/${e.id}/`, site).href;
+    return { title: e.data.title, url, description: e.data.description ?? '', markdown: rewriteMarkdown(e.body ?? '', `docs/${e.id}.md`, env, absolute(url)) };
+  });
   return { info: { title: 'steno', description: pkg.description, url: site.href }, pages };
 }

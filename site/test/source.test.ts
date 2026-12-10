@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { readSource } from '../src/lib/source.js';
+import { pageNext, readSource } from '../src/lib/source.js';
 import { MOVED_DOCS } from '../src/lib/sidebar.js';
 
 const word = fc.stringMatching(/^[a-z][a-z0-9]{0,8}$/);
@@ -47,9 +47,9 @@ describe('readSource', () => {
       }));
   });
 
-  it('says whether the doc has its own Next section, outside code', () => {
-    expect(readSource('# T\n\nThe description.\n\n## Next\n\n[Setup](setup.md)\n', 'doc.md').hasNext).toBe(true);
-    expect(readSource('# T\n\nThe description.\n\n```md\n## Next\n```\n', 'doc.md').hasNext).toBe(false);
+  it('keeps a hash that ends the title and drops a closing sequence after a space', () => {
+    expect(readSource('# Using steno from C#\n\nThe description.\n', 'doc.md').title).toBe('Using steno from C#');
+    expect(readSource('# Real title ##\n\nThe description.\n', 'doc.md').title).toBe('Real title');
   });
 
   it('ignores a heading inside a code fence before the title', () => {
@@ -72,5 +72,30 @@ describe('readSource', () => {
       expect(got.title.length, f).toBeGreaterThan(0);
       expect(got.description.length, f).toBeGreaterThan(20);
     }
+  });
+});
+
+describe('pageNext', () => {
+  const order = ['installation', 'setup', 'quickstart', 'agents'];
+
+  it('drops a Next section that only links the following page, and keeps the button', () => {
+    const body = 'Intro.\n\n## Check it\n\nRun it.\n\n## Next\n\n[Set up your project](setup.md): add the skills.\n';
+    expect(pageNext(body, 'installation', order)).toEqual({ body: 'Intro.\n\n## Check it\n\nRun it.\n', nextButton: true });
+  });
+
+  it('keeps a Next section with more in it, and hides the button', () => {
+    const body = 'Intro.\n\n## Next\n\n- [Tutorial](../examples/TUTORIAL.md)\n- [Concepts](concepts.md)\n';
+    expect(pageNext(body, 'quickstart', order)).toEqual({ body, nextButton: false });
+  });
+
+  it('keeps a Next section that links a page other than the following one', () => {
+    const body = 'Intro.\n\n## Next\n\n[Concepts](concepts.md)\n';
+    expect(pageNext(body, 'setup', order)).toEqual({ body, nextButton: false });
+  });
+
+  it('ends the section at the next heading and ignores one inside code', () => {
+    const body = '```md\n## Next\n```\n\n## Next\n\n[Setup](setup.md)\n\n## After\n\nMore.\n';
+    expect(pageNext(body, 'installation', order)).toEqual({ body: '```md\n## Next\n```\n\n## After\n\nMore.\n', nextButton: true });
+    expect(pageNext('No section.\n', 'installation', order)).toEqual({ body: 'No section.\n', nextButton: true });
   });
 });

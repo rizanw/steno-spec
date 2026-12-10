@@ -4,7 +4,8 @@
 export interface FaqEntry { question: string; answerMd: string }
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const QUESTION = /^## +(.*?)\s*#*\s*$/;
+// Closing `#`s count only after a space, as on GitHub, so a question ending in `C#` keeps its hash.
+const QUESTION = /^## +(.*?)(?:\s+#+)?\s*$/;
 
 /** Every question with its answer, in file order; a `## ` line inside a code block is not a question. */
 export function parseFaq(md: string): FaqEntry[] {

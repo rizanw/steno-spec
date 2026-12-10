@@ -1,6 +1,6 @@
 import type { Loader } from 'astro/loaders';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readSource } from '../lib/source.js';
 
@@ -27,7 +27,10 @@ export function docsLoader({ dir, exclude }: { dir: string; exclude: string[] })
       };
       await sync();
       watcher?.add(root);
-      watcher?.on('change', changed => { if (resolve(changed).startsWith(root)) void sync(); });
+      // A doc added or deleted changes the pages as much as an edit does. The separator keeps a sibling folder such
+      // as `docs-old/` from counting as inside `docs/`.
+      const inDocs = (path: string) => resolve(path).startsWith(root + sep);
+      for (const event of ['add', 'change', 'unlink'] as const) watcher?.on(event, path => { if (inDocs(path)) void sync(); });
     },
   };
 }

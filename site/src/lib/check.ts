@@ -14,7 +14,7 @@ export interface SiteFacts {
   agents: string[]; stages: string[]; faqQuestions: string[];
 }
 
-interface Built { url: string; text: string; hrefs: string[]; title: string; meta: Map<string, string>; canonical: string }
+interface Built { url: string; text: string; hrefs: string[]; ids: Set<string>; title: string; meta: Map<string, string>; canonical: string }
 
 const SCHEME = /^([a-z][a-z0-9+.-]*:|\/\/)/i;
 const NOT_FOUND = '/404.html';
@@ -53,7 +53,9 @@ function parse(url: string, raw: string): Built {
   const body = /<body\b[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? html;
   const text = squash(decode(body.replace(/<[^>]*>/g, ' ')));
   const hrefs = tags.map(t => t.attrs.get('href')).filter((h): h is string => h !== undefined);
-  return { url, text, hrefs, title, meta, canonical: canonical.trim() };
+  // What a `#fragment` can land on: any element's id, or the name of an `<a>`.
+  const ids = new Set(tags.flatMap(t => [t.attrs.get('id'), t.name === 'a' ? t.attrs.get('name') : undefined]).filter((v): v is string => v !== undefined));
+  return { url, text, hrefs, ids, title, meta, canonical: canonical.trim() };
 }
 
 /**
@@ -73,6 +75,18 @@ export function resolveAddress(distDir: string, href: string, from = '/'): strin
   return candidates.find(c => { const p = join(distDir, ...c.split('/')); return existsSync(p) && statSync(p).isFile(); });
 }
 
+/**
+ * The heading or element a link's `#fragment` names, or undefined when it names none. An empty fragment and `#top`
+ * scroll to the top of any page, so they name none.
+ */
+export function fragmentOf(href: string): string | undefined {
+  const at = href.indexOf('#');
+  if (at < 0) return undefined;
+  let frag = href.slice(at + 1);
+  try { frag = decodeURIComponent(frag); } catch { /* checked as written */ }
+  return frag === '' || frag.toLowerCase() === 'top' ? undefined : frag;
+}
+
 /** The path part of a published address, which may be written in full (`https://site/cli/`) or as `/cli/`. */
 const pathOf = (address: string) => { try { return new URL(address, 'https://site.invalid/').pathname; } catch { return address; } };
 
@@ -88,12 +102,18 @@ export function checkSite(distDir: string, launchUrls: string[], expect: SiteFac
   if (!existsSync(distDir)) return [{ target: distDir.split(sep).join('/'), cause: 'no build output; run the build first' }];
 
   const all = files(distDir);
-  const pages = all.filter(f => f.endsWith('.html')).sort().map(f => parse(urlOf(f), readFileSync(join(distDir, ...f.split('/')), 'utf8')));
+  const byFile = new Map(all.filter(f => f.endsWith('.html')).sort().map(f => [f, parse(urlOf(f), readFileSync(join(distDir, ...f.split('/')), 'utf8'))]));
+  const pages = [...byFile.values()];
   const byUrl = new Map(pages.map(p => [p.url, p]));
 
   for (const page of pages) {
     for (const href of new Set(page.hrefs)) {
-      if (resolveAddress(distDir, href, page.url) === undefined) fail(page.url, `links to ${href}, which the build has no file for`);
+      const file = resolveAddress(distDir, href, page.url);
+      if (file === undefined) { fail(page.url, `links to ${href}, which the build has no file for`); continue; }
+      // A renamed heading leaves the link working but landing at the top of the page, so the fragment is checked too.
+      const frag = fragmentOf(href);
+      const target = file === null ? (href.startsWith('#') ? page : undefined) : byFile.get(file);
+      if (frag !== undefined && target && !target.ids.has(frag)) fail(page.url, `links to ${href}, but ${target.url} has no element with the id "${frag}"`);
     }
     for (const og of ['og:title', 'og:url', 'og:image']) if (!page.meta.get(og)) fail(page.url, `no ${og} tag`);
   }

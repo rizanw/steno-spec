@@ -1,9 +1,8 @@
 name: Site
 
-# Builds and checks the website for a pull request that changes what it is made from: the docs, the site itself, the
-# CLI's package.json (name, description, licence and repository on the landing page), the shared assets, the root
-# package.json (the site build resolves tools such as vite from there) and the workflow that publishes the site. A change
-# elsewhere starts nothing, so the site is not built on three systems by every change as ci.yml would.
+# Builds and checks the website for a pull request that changes what it is made from. The CLI's package.json gives
+# the landing page its name, description and licence; the root package.json holds tools the site build resolves,
+# such as vite. A change elsewhere starts nothing, so the site is not built on three systems by every change.
 on:
   pull_request:
     paths:

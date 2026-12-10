@@ -25,6 +25,13 @@ describe('remarkRepoLinks', () => {
     expect(urls(t)).toEqual(['/cli/#steno-lsp', '/faq/', `${REPO}/blob/main/CONTRIBUTING.md`, 'https://example.com', '#top']);
   });
 
+  it('links a folder under tree/ and a moved doc, which has no page, to GitHub', () => {
+    const moved = project({ 'docs/cli.md': '# CLI', 'docs/getting-started.md': '# Getting started', 'examples/demo/README.md': '# Demo' });
+    const t = tree('getting-started.md', '../examples/demo/');
+    remarkRepoLinks({ root: moved })(t, { path: join(moved, 'docs', 'cli.md') });
+    expect(urls(t)).toEqual([`${REPO}/blob/main/docs/getting-started.md`, `${REPO}/tree/main/examples/demo`]);
+  });
+
   it('fails naming the doc and the href of a link to a missing file', () => {
     expect(() => run(tree('gone.md'), { path: join(root, 'docs', 'cli.md') })).toThrow(/docs\/cli\.md.*"gone\.md"/);
   });

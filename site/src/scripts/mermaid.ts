@@ -4,8 +4,14 @@ const blocks = [...document.querySelectorAll<HTMLElement>('pre.mermaid')];
 
 if (blocks.length) {
   for (const b of blocks) b.dataset.source = b.textContent ?? '';
-  const { default: mermaid } = await import('mermaid');
-  const draw = async () => {
+  // The source stays hidden until a diagram is drawn; if Mermaid cannot load or draw, it is shown as code instead,
+  // so the page never keeps an empty gap where the diagram should be.
+  const fallback = (error: unknown) => {
+    console.error('Could not draw the diagrams on this page', error);
+    for (const b of blocks) { b.textContent = b.dataset.source ?? ''; b.dataset.processed = 'failed'; }
+  };
+  const mermaid = await import('mermaid').then(m => m.default, fallback);
+  const draw = mermaid && (async () => {
     const css = getComputedStyle(document.documentElement);
     const v = (name: string) => css.getPropertyValue(name).trim();
     mermaid.initialize({
@@ -31,7 +37,9 @@ if (blocks.length) {
       const width = svg?.viewBox.baseVal.width;
       if (width) svg.style.minWidth = `${Math.round(width * 0.75)}px`;
     }
-  };
-  await draw();
-  new MutationObserver(() => void draw()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  });
+  if (draw) {
+    await draw().catch(fallback);
+    new MutationObserver(() => void draw().catch(fallback)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
 }

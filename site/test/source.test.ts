@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { readSource } from '../src/lib/source.js';
+import { MOVED_DOCS } from '../src/lib/sidebar.js';
 
 const word = fc.stringMatching(/^[a-z][a-z0-9]{0,8}$/);
 const words = fc.array(word, { minLength: 1, maxLength: 8 }).map(w => w.join(' '));
@@ -59,9 +60,9 @@ describe('readSource', () => {
     expect(() => readSource('# Title\n\n## Section\n\n- a list\n\n**Bold label**\n\n```\ncode\n```\n', 'docs/bare.md')).toThrow(/docs\/bare\.md.*paragraph/);
   });
 
-  it('reads every doc in the repository', () => {
+  it('reads every doc the site builds a page from', () => {
     const dir = join(import.meta.dirname, '..', '..', 'docs');
-    for (const f of readdirSync(dir).filter(f => f.endsWith('.md'))) {
+    for (const f of readdirSync(dir).filter(f => f.endsWith('.md') && !MOVED_DOCS.includes(f))) {
       const got = readSource(readFileSync(join(dir, f), 'utf8'), f);
       expect(got.title.length, f).toBeGreaterThan(0);
       expect(got.description.length, f).toBeGreaterThan(20);

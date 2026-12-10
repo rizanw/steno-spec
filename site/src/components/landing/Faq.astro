@@ -1,15 +1,17 @@
 ---
 import { createMarkdownProcessor } from '@astrojs/markdown-remark';
 import GithubSlugger from 'github-slugger';
-import { fileURLToPath } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import remarkRepoLinks from '../../plugins/remark-repo-links.js';
 import { readFaq } from '../../lib/faq.js';
 
 // Rendered with the same link rewriting as the doc pages, so an answer's link to `agents.md` opens the agents page.
 const docs = import.meta.glob<string>('../../../../docs/faq.md', { query: '?raw', import: 'default', eager: true });
 const faq = readFaq(docs['../../../../docs/faq.md']);
-const root = new URL('../../../../', import.meta.url);
-const md = await createMarkdownProcessor({ remarkPlugins: [[remarkRepoLinks, { root: fileURLToPath(root) }]] });
+// Set in astro.config.mjs: once this page is bundled, `import.meta.url` no longer points into `site/src`.
+declare const __STENO_ROOT__: string;
+const root = pathToFileURL(__STENO_ROOT__);
+const md = await createMarkdownProcessor({ remarkPlugins: [[remarkRepoLinks, { root: __STENO_ROOT__ }]] });
 const fileURL = new URL('docs/faq.md', root);
 // Each question gets the id GitHub gives its heading in faq.md, so a doc's link to `faq.md#<question>` lands on that
 // answer here too. The page title is slugged first, as GitHub does, so repeated words number the same way.
@@ -45,8 +47,7 @@ const entries = await Promise.all(faq.map(async ({ question, answerMd }) => ({ q
   }
   h3 { margin: 0; color: var(--sl-color-white); font-weight: 700; font-size: var(--sl-text-lg); line-height: 1.4; scroll-margin-top: calc(var(--sl-nav-height, 4rem) + 1rem); }
   summary::-webkit-details-marker { display: none; }
-  /* A plain square bullet in the muted neutral: lamps keep their meaning of a counted step or a gate. It fills
-     while the answer is open. */
+  /* A plain square, not a lamp: lamps mean a counted step or a gate elsewhere on the page. */
   summary::before { content: ''; width: 0.6rem; height: 0.6rem; border: 2px solid var(--sl-color-gray-4); transform: translateY(-0.1rem); }
   details[open] summary::before { background: var(--sl-color-gray-4); }
   summary:hover::before { border-color: var(--sl-color-accent); }
@@ -56,7 +57,6 @@ const entries = await Promise.all(faq.map(async ({ question, answerMd }) => ({ q
   .answer :global(p + p) { margin-top: 0.75rem; }
   .answer :global(a) { color: var(--sl-color-text-accent); text-underline-offset: 0.2em; }
   .answer :global(code) { font-size: 0.9em; background: var(--sl-color-bg-inline-code); padding: 0.1em 0.3em; }
-  /* The title stays in view beside a long list of answers. */
   @media (min-width: 50rem) { h2 { position: sticky; top: calc(var(--sl-nav-height, 4rem) + 1.5rem); } }
   @media (max-width: 50rem) { .faq { grid-template-columns: minmax(0, 1fr); } }
 </style>

@@ -3,7 +3,7 @@
 import { posix } from 'node:path';
 
 export type LinkTarget = { kind: 'page' | 'github'; href: string } | { kind: 'external' } | { kind: 'missing'; path: string };
-export interface LinkEnv { pages: Map<string, string>; ref: string; exists: (repoPath: string) => boolean }
+export interface LinkEnv { pages: Map<string, string>; ref: string; exists: (repoPath: string) => boolean; isDir: (repoPath: string) => boolean }
 
 export const REPO = 'https://github.com/rizanw/steno-spec';
 
@@ -26,7 +26,9 @@ export function rewriteLink(href: string, from: string, env: LinkEnv): LinkTarge
   if (clean === '..' || clean.startsWith('../')) return { kind: 'missing', path: clean };
   const page = env.pages.get(clean);
   if (page !== undefined) return { kind: 'page', href: anchor ? page.replace(/#.*$/, '') + anchor : page };
-  if (clean === '.' || env.exists(clean)) return { kind: 'github', href: `${REPO}/blob/${env.ref}/${clean === '.' ? '' : encodeURI(clean)}${anchor}` };
+  if (clean === '.') return { kind: 'github', href: `${REPO}/tree/${env.ref}${anchor}` };
+  // GitHub serves a folder under `tree/` and a file under `blob/`; the wrong one is a 404 or a redirect.
+  if (env.exists(clean)) return { kind: 'github', href: `${REPO}/${env.isDir(clean) ? 'tree' : 'blob'}/${env.ref}/${encodeURI(clean)}${anchor}` };
   return { kind: 'missing', path: clean };
 }
 

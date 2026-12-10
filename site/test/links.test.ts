@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { githubRef, REPO, rewriteLink, rewriteMarkdown, type LinkEnv } from '../src/lib/links.js';
 
@@ -9,7 +9,8 @@ const PAGES = new Map([
   ['docs/faq.md', '/#faq'],
 ]);
 const FILES = new Set(['packages/vscode/README.md', 'CONTRIBUTING.md', 'packages/core/src/agents.ts', 'packages/core']);
-const env = (ref = 'main'): LinkEnv => ({ pages: PAGES, ref, exists: p => FILES.has(p) });
+const DIRS = new Set(['packages/core']);
+const env = (ref = 'main'): LinkEnv => ({ pages: PAGES, ref, exists: p => FILES.has(p), isDir: p => DIRS.has(p) });
 
 const segment = fc.stringMatching(/^[a-z][a-z0-9-]{0,7}$/);
 const anchor = fc.option(segment.map(s => `#${s}`), { nil: '' }).map(a => a ?? '');
@@ -27,7 +28,7 @@ describe('rewriteLink', () => {
       const href = (posix.relative(posix.dirname(from), target) || posix.basename(target)) + hash;
       const got = rewriteLink(href, from, env());
       if (PAGES.has(target)) expect(got).toEqual({ kind: 'page', href: hash ? PAGES.get(target)!.replace(/#.*$/, '') + hash : PAGES.get(target) });
-      else if (FILES.has(target)) expect(got).toEqual({ kind: 'github', href: `${REPO}/blob/main/${target}${hash}` });
+      else if (FILES.has(target)) expect(got).toEqual({ kind: 'github', href: `${REPO}/${DIRS.has(target) ? 'tree' : 'blob'}/main/${target}${hash}` });
       else expect(got).toEqual({ kind: 'missing', path: target });
     }));
   });
@@ -46,6 +47,11 @@ describe('rewriteLink', () => {
   it('reads a leading slash as the repository root and reports a path above it as missing', () => {
     expect(rewriteLink('/CONTRIBUTING.md', 'docs/cli.md', env())).toEqual({ kind: 'github', href: `${REPO}/blob/main/CONTRIBUTING.md` });
     expect(rewriteLink('../../outside.md', 'docs/cli.md', env())).toMatchObject({ kind: 'missing' });
+  });
+
+  it('links the repository root and a folder under tree/, as GitHub serves them', () => {
+    expect(rewriteLink('../', 'docs/cli.md', env())).toEqual({ kind: 'github', href: `${REPO}/tree/main` });
+    expect(rewriteLink('../packages/core/', 'docs/cli.md', env())).toEqual({ kind: 'github', href: `${REPO}/tree/main/packages/core` });
   });
 
   it('links GitHub at the ref STENO_REF names, else main', () => {
@@ -87,7 +93,7 @@ describe('rewriteMarkdown', () => {
   it('resolves every link in the repository docs', () => {
     const root = join(import.meta.dirname, '..', '..');
     const pages = new Map(readdirSync(join(root, 'docs')).filter(f => f.endsWith('.md')).map(f => [`docs/${f}`, `/${f.slice(0, -3)}/`]));
-    const real: LinkEnv = { pages, ref: 'main', exists: p => existsSync(join(root, p)) };
+    const real: LinkEnv = { pages, ref: 'main', exists: p => existsSync(join(root, p)), isDir: p => statSync(join(root, p)).isDirectory() };
     for (const doc of pages.keys()) expect(() => rewriteMarkdown(readFileSync(join(root, doc), 'utf8'), doc, real)).not.toThrow();
   });
 });

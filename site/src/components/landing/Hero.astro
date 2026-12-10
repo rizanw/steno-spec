@@ -22,7 +22,8 @@ const prompts = [
 const recording = 'A recorded terminal session: steno status prints a finished spec, steno show R1 prints one requirement, and steno ctx T2.1 prints the packet an agent gets for one task.';
 ---
 
-<section class="hero" aria-labelledby="hero-title">
+<!-- Starlight's "Skip to content" link targets `#_top`, the id it gives the page title this hero replaces. -->
+<section class="hero" id="_top" aria-labelledby="hero-title">
   <div class="copy">
     <h1 id="hero-title">{headline}</h1>
     {sub && <p class="sub">{sub}</p>}
@@ -219,7 +220,6 @@ const recording = 'A recorded terminal session: steno status prints a finished s
   @media (pointer: coarse) { .copy-btn { min-height: 44px; min-width: 44px; } }
   .prompt { margin-top: 0.6rem; }
   .hint { display: block; font-size: var(--sl-text-xs); font-weight: 600; color: var(--sl-color-gray-3); margin-bottom: 0.25rem; }
-  /* The tabs are cut from the plate: the chosen one is the plate's own navy, joined to it with no edge between. */
   /* Every prompt sits in the same cell, so the plate keeps the tallest one's height and nothing below moves on a switch. */
   .prompts.tabbed { margin-top: 0.6rem; display: grid; }
   .prompts.tabbed .prompt { margin-top: 0; grid-area: 2 / 1; display: grid; }

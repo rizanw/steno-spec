@@ -1,7 +1,7 @@
 ---
 // The four stages as one track, drawn as a spec part-way through: each lamp is the gate into its stage, and it
-// clears only when lint has no errors and a person approves the stage before it, so each label names that stage. Wording follows the skills table and
-// "Phases and gates" in docs/concepts.md.
+// clears only when lint has no errors and a person approves the stage before it. The wording follows the skills
+// table and "Phases and gates" in docs/concepts.md.
 const stages = [
   { name: 'Requirements', job: 'User stories with EARS acceptance criteria (WHEN … THE … SHALL).', signal: 'start', label: 'starts with steno-spec' },
   { name: 'Design', job: 'One traced section per component or concern.', signal: 'clear', label: 'open: requirements approved' },

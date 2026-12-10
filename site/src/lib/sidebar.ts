@@ -9,6 +9,13 @@ export const SIDEBAR_GROUPS: { label: string; docs: string[] }[] = [
 /** Every doc in sidebar order, ignoring the groups; the landing page links and the not-found page read this list. */
 export const SIDEBAR_ORDER = SIDEBAR_GROUPS.flatMap(g => g.docs);
 
-/** Docs a build would turn into pages that no navigation links to: every `docs/*.md` must be in the sidebar order. */
-export const unlisted = (docFiles: string[], order: string[]): string[] =>
-  docFiles.filter(f => f.endsWith('.md') && !order.includes(f.slice(0, -3)));
+/**
+ * Docs that only point to the pages that replaced them. READMEs already published on npm, the VS Code Marketplace,
+ * Open VSX, Paseo and Orca link to these files on GitHub, so they stay in `docs/`; the site builds no page from them.
+ * A file can be deleted once no published README links to it.
+ */
+export const MOVED_DOCS = ['getting-started.md'];
+
+/** Docs a build would turn into pages that no navigation links to: every `docs/*.md` not moved must be in the sidebar order. */
+export const unlisted = (docFiles: string[], order: string[], moved: string[] = MOVED_DOCS): string[] =>
+  docFiles.filter(f => f.endsWith('.md') && !moved.includes(f) && !order.includes(f.slice(0, -3)));

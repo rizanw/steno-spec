@@ -29,7 +29,7 @@ function good(): Record<string, string> {
     'index.html': html(head('steno', 'Specs for any agent.', '/'), [
       nav, '<pre><code><span>npm</span> <span>install</span> -g steno-spec</code></pre><code>steno init</code>',
       '<h3>Requirements</h3><h3>Design</h3><h3>Tasks</h3><h3>Execute</h3><li>Claude Code</li><li>Cursor</li>',
-      '<a href="https://github.com/o/r">GitHub</a><a href="https://www.npmjs.com/package/steno-spec">npm</a><a href="#faq">FAQ</a>',
+      '<a href="https://github.com/o/r">GitHub</a><a href="https://www.npmjs.com/package/steno-spec">npm</a><a href="#faq">FAQ</a><section id="faq"></section>',
     ].join('')),
     'getting-started/index.html': html(head('Getting started | steno', 'Walk one feature through.', '/getting-started/'), nav + '<a href="../cli/">next</a>'),
     'cli/index.html': html(head('CLI reference | steno', 'Every command.', '/cli/'), nav + '<a href="/llms.txt">llms</a>'),
@@ -69,6 +69,17 @@ describe('checkSite', () => {
 
   it('names the page and the link that points at no built file', () => {
     expect(check(edit('cli/index.html', '/llms.txt', '/llms-short.txt'))).toEqual([{ target: '/cli/', cause: expect.stringContaining('/llms-short.txt') }]);
+  });
+
+  it('names a link whose fragment matches no id on the page it points to', () => {
+    expect(check(edit('getting-started/index.html', '../cli/', '../cli/#renamed'))).toEqual([{ target: '/getting-started/', cause: expect.stringContaining('/cli/ has no element with the id "renamed"') }]);
+    expect(check(edit('index.html', 'id="faq"', 'id="questions"'))).toEqual([{ target: '/', cause: expect.stringContaining('"faq"') }]);
+  });
+
+  it('accepts a fragment that names a heading on the target page, and #top on any page', () => {
+    const f = edit('getting-started/index.html', '../cli/', '../cli/#steno-ctx');
+    f['cli/index.html'] = f['cli/index.html'].replace('<a href="/llms.txt">', '<h2 id="steno-ctx">steno ctx</h2><a href="/llms.txt">');
+    expect(check(f)).toEqual([]);
   });
 
   it('resolves a relative link from the page it sits on', () => {

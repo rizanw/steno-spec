@@ -16,3 +16,9 @@ describe('unlisted', () => {
     expect(unlisted(['cli.md', 'getting-started.md', 'notes.txt'], order)).toEqual([]);
   });
 });
+
+describe('unlisted, with docs that moved', () => {
+  it('leaves out a doc that only points to the pages that replaced it', () => {
+    expect(unlisted(['cli.md', 'moved.md', 'old.md'], ['cli'], ['moved.md'])).toEqual(['old.md']);
+  });
+});

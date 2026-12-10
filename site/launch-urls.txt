@@ -1,0 +1,21 @@
+# Every address the site published at launch. `pnpm --filter steno-site check` fails if one is no longer built,
+# so a page that moves keeps a redirect here. Only append; never remove a line. Hashed `_astro/` files are left out.
+https://steno.rzndwb.xyz/
+https://steno.rzndwb.xyz/docs/
+https://steno.rzndwb.xyz/docs/agents/
+https://steno.rzndwb.xyz/docs/cli/
+https://steno.rzndwb.xyz/docs/concepts/
+https://steno.rzndwb.xyz/docs/egm/
+https://steno.rzndwb.xyz/docs/faq/
+https://steno.rzndwb.xyz/docs/installation/
+https://steno.rzndwb.xyz/docs/json-contract/
+https://steno.rzndwb.xyz/docs/kiro/
+https://steno.rzndwb.xyz/docs/plugins/
+https://steno.rzndwb.xyz/docs/quickstart/
+https://steno.rzndwb.xyz/docs/setup/
+https://steno.rzndwb.xyz/llms.txt
+https://steno.rzndwb.xyz/llms-full.txt
+https://steno.rzndwb.xyz/sitemap-index.xml
+https://steno.rzndwb.xyz/sitemap-0.xml
+https://steno.rzndwb.xyz/robots.txt
+https://steno.rzndwb.xyz/og.png

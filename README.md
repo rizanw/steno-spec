@@ -21,6 +21,7 @@
 </p>
 
 <p align="center">
+  <a href="https://steno.rzndwb.xyz/"><strong>Website</strong></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="examples/link-shortener/TUTORIAL.md">Tutorial</a> ·
   <a href="docs/quickstart.md">Quickstart</a> ·

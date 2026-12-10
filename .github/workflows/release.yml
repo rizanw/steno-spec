@@ -213,9 +213,11 @@ jobs:
   # The website, built from the release tag, goes live only for a release npm installs by default: pre-releases are
   # published from the Actions tab by hand (site-publish.yml), so the site never describes commands a plain install
   # lacks. The npm-tag output is this workflow's own pre-release rule, so the site workflow keeps no copy of it.
+  # Pages takes a deployment only from the default branch, and a resumed release may be started from another one;
+  # skipping here keeps that release green, and site-publish.yml run by hand from main puts the site live after.
   site:
     needs: [tag, publish]
-    if: needs.tag.outputs.npm-tag == 'latest'
+    if: needs.tag.outputs.npm-tag == 'latest' && github.ref == 'refs/heads/main'
     # A job-level block replaces the workflow-level one, and the called workflow gets no more than this.
     permissions:
       contents: read

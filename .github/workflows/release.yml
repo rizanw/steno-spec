@@ -4,7 +4,7 @@ name: Release
 # package. The `tag` job tests main's commit, commits the built Orca plugin (packages/orca/dist/) on top of it and
 # tags that commit v<version>; every later job works from the tag. steno-spec and the Paseo plugin (steno-paseo) go
 # to npm with provenance, the VS Code extension to the VS Code Marketplace and Open VSX, and the Orca plugin to
-# orca-catalog.json. Auth is trusted publishing (OIDC) everywhere with no stored token.
+# orca-catalog.json through a pull request. Auth is trusted publishing (OIDC) everywhere with no stored token.
 #
 # The tag holds dist/ because Orca runs no build: it installs the plugin folder from the exact commit a release
 # names. Orca's community directory (orca.dev/plugins) also lists the newest v<major>.<minor>.<patch> tag, finding
@@ -177,18 +177,22 @@ jobs:
             pnpm exec ovsx publish steno-vscode-${{ needs.tag.outputs.version }}.vsix ${{ needs.tag.outputs.pre-release }} --trusted-publishing
           fi
 
-  # main's orca-catalog.json lists the tag's commit, which is the one file this job pushes to main. A protected main
-  # needs a bypass for the workflow's token; without one the push fails here, and `scripts/catalog.mjs` lists the
-  # release by hand (see packages/orca/README.md). Every release is listed, pre-releases too: Orca's community
-  # directory lists every tag anyway, so leaving one out here would only make the two catalogs disagree.
+  # main's orca-catalog.json lists the tag's commit, which is the one file this job changes. main's ruleset refuses a
+  # direct push from the workflow's token, so the change arrives as a pull request from release/orca-catalog-<version>.
+  # Checks do not start on a pull request this token opens, so the maintainer merges it with the ruleset bypass; Orca
+  # sees the release only after that merge. Every release is listed, pre-releases too: Orca's community directory
+  # lists every tag anyway, so leaving one out here would only make the two catalogs disagree. Opening the pull
+  # request needs "Allow GitHub Actions to create and approve pull requests" in the repository's Actions settings.
   catalog:
     needs: [tag, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     env:
       VERSION: ${{ needs.tag.outputs.version }}
       TAG: ${{ needs.tag.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -208,12 +212,20 @@ jobs:
           git fetch --no-tags origin main
           git checkout --quiet -B main origin/main
           node "$RUNNER_TEMP/scripts/catalog.mjs" orca-catalog.json "$plugin" "$commit" "$GITHUB_REPOSITORY"
+          branch="release/orca-catalog-$VERSION"
           if git diff --quiet -- orca-catalog.json; then
-            echo "orca-catalog.json already lists $VERSION, nothing to push"
+            echo "orca-catalog.json already lists $VERSION, nothing to propose"
+          elif [ -n "$(gh pr list --head "$branch" --state open --json url -q '.[].url')" ]; then
+            echo "a pull request from $branch is already open, merge it to list $VERSION"
           else
+            git checkout --quiet -B "$branch"
             git add orca-catalog.json
             git commit --quiet -m "chore(orca): list steno-orca $VERSION in the catalog"
-            git push origin main
+            # rebuilt from main on every run, so a branch left by an earlier run is replaced rather than merged into
+            git push --force origin "$branch"
+            url=$(gh pr create --base main --head "$branch" --title "chore(orca): list steno-orca $VERSION in the catalog" \
+              --body "Lists the $TAG release in orca-catalog.json so Orca installs it. Opened by the Release workflow; checks do not run on a pull request it opens, so merge it with the ruleset bypass.")
+            echo "::notice::merge $url to list $VERSION in the Orca catalog"
           fi
 
   # The website, built from the release tag, goes live only for a release npm installs by default: pre-releases are

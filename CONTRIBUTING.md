@@ -220,13 +220,15 @@ The plugin is released with the rest of steno, from the **Release** workflow in 
 workflow, with the version). Every package on main, `packages/orca/package.json` and `orca-plugin.json` too,
 must already carry that version. The `tag` job in `.github/workflows/release.yml` tests main's commit, commits
 `dist/` on top of it and tags that commit `v<version>`, so the tag holds the built plugin and main never does. The
-`catalog` job then adds a release pointing at that commit to `orca-catalog.json` on main.
+`catalog` job then opens a pull request from `release/orca-catalog-<version>` that adds a release pointing at
+that commit to `orca-catalog.json`. Orca's catalog lists the release only after that merge. The job needs "Allow GitHub Actions to create
+and approve pull requests" in the repository's Actions settings.
 
 Orca's community directory picks up the same tag: it lists the newest `v<major>.<minor>.<patch>` tag of a
 repository with the `orca-plugin` topic, finding the plugin through `source.path` in the root
 `orca-catalog.json`. Its listing status is at <https://orca.dev/plugins/rizanw/steno-spec>.
 
-If the `catalog` job cannot push to main, list the release by hand from a checkout of main:
+If the `catalog` job cannot open its pull request, list the release by hand from a checkout of main:
 
 ```bash
 git fetch origin tag v<version>

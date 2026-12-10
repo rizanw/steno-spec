@@ -38,13 +38,12 @@ Then `steno new <kebab-slug> --title "<Title>"` (add `--bugfix`), or `steno quic
 Gated mode: show titles and stories (not the file), ask "proceed to detail these?". Quick mode or told to run through: continue.
 
 ## 4. Detail each requirement (you, in this context)
-Fill each `#### Acceptance Criteria`: 3–6 each (aim near 4), one EARS sentence, exactly one SHALL, at most 35 words:
-`WHEN <trigger>, THE <Term> SHALL …` · `IF <condition>, THEN THE <Term> SHALL …` · `WHILE <state>, …` · `WHERE <mode/option>, …` · `THE <Term> SHALL …`
-Cover happy path, empty/zero cases, the inverse action, modes, what must NOT happen. Concrete values only when given by the user or data.
-Forbidden in criteria: file paths, component/prop/state names, function signatures, CSS, i18n keys. Wanting them means design; note it for `steno-design`.
+Fill each `#### Acceptance Criteria`: 3–6 each (aim near 4), each one EARS sentence in a form from *EARS forms* in `steno lint --help`, which also lists what to cover and what never goes in a criterion. Concrete values only when given by the user or data. Wanting an implementation name means design; note it for `steno-design`.
 
 ## 5. Check and hand over
 1. `steno lint requirements`; fix every error and warning (`ears/implementation`, `ears/too-long`: rewrite in user terms; `ears/undefined-term`: add the term).
 2. Put every ambiguity the explorer flagged, every assumption and invented value under a final `## Open questions` list; never silently pick a side.
 3. Report: `steno show requirements`, the open questions, then offer **resolve** (open questions: interview the user one at a time, recommended answer first; write each answer into its requirement, delete the question, and the heading with the last one; re-lint), **approve** (`steno approve requirements`, then `steno-design`; open questions carry over), **review** (`steno-review`, stage `requirements`) or **edit** (one requirement, re-lint).
 Never `steno approve` without the user's yes; a quick spec has no gates.
+
+If a steno command prints a `steno:` update notice or an `updates` field, tell the user; never install or upgrade steno or a plugin, and run `steno update` only when the user asks.

@@ -31,7 +31,7 @@ steno review --stage drift      # after the last task: does the code still match
 
 | Option | What it does |
 |---|---|
-| `--json` | Prints machine-readable JSON instead of text. Use it in scripts and editor integrations. The output of `list`, `ctx`, `show requirements\|design\|tasks`, `lint`, `steer lint`, `done`, `approve`, `new`, `quick` and `import` follows the [JSON contract](json-contract.md); other commands' JSON can change between releases. A failed command writes one JSON error object, and nothing else, to standard output. |
+| `--json` | Prints machine-readable JSON instead of text. Use it in scripts and editor integrations. The output of `list`, `ctx`, `show requirements\|design\|tasks`, `lint`, `steer lint`, `done`, `approve`, `new`, `quick`, `import` and `update` follows the [JSON contract](json-contract.md); other commands' JSON can change between releases. A failed command writes one JSON error object, and nothing else, to standard output. |
 | `--root <dir>` | Runs against the project in `<dir>`. By default steno walks up from the current folder until it finds a `.steno/` folder. Use `steno --root . init` to set up a project inside a folder that already belongs to another steno project. |
 | `--version`, `--help` | Work as you would expect. `--version` also names the JSON contract's protocol version, for example `0.1.2 (protocol 1)`. Every command also accepts `--help`. |
 
@@ -60,6 +60,48 @@ steno init --agent claude,codex,cursor
 
 - You can run it again at any time. It refreshes the skills, keeps your config, and adds any new agents you name to the `agents:` list.
 - For Claude Code it also writes steno's reviewers as read-only sub-agents in `.claude/agents/steno-reviewer-*.md`. Earlier copies are replaced.
+
+### `steno update`
+
+Reinstalls the project's steno skills and reviewer definitions from the steno you are running, for every agent in `.steno/config.yaml`. Each agent's folder stays linked or copied the way it is now. Nothing in `.steno/` or `AGENTS.md` changes. Run it after you update the CLI.
+
+```bash
+npm install -g steno-spec
+steno update
+```
+
+| Option | Default | What it does |
+|---|---|---|
+| `-f, --force` | off | Installs even over skills you edited, or skills that a newer steno installed. Reinstalls everything even when it is up to date, which also restores edited reviewer definitions. |
+| `--check` | off | Only reports what is out of date, and writes nothing. |
+
+It refuses, changing no file, when:
+
+- the project is not set up: run `steno init` first;
+- this steno is older than the one that installed the skills: run `npm install -g steno-spec`, or `steno update --force` to install the older skills;
+- a skill in `.agents/skills/` was edited since steno installed it: the error names each one, and `--force` overwrites them.
+
+It prints which skills changed, or that they were up to date. Anything still out of date afterwards, such as a newer steno release, follows as `steno: …` lines on standard error.
+
+### The release check
+
+`steno status`, `steno next` and `steno update` tell you when something is out of date, one `steno: …` line per finding on standard error, each ending with the command that fixes it:
+
+- a newer steno is published (`npm install -g steno-spec`);
+- the project's skills are older than this steno's, or an agent's skills folder no longer matches them (`steno update`, or `steno update --force` when a skill was edited in `.agents/skills`);
+- this steno is older than the one that installed the skills (`npm install -g steno-spec`).
+
+With `--json` the lines are not printed; the findings travel in the output as an `updates` list instead: on the result for `status`, on the task for `next` (when no task is left, `next` prints `null` and reports none), and always on the result for `update`. The [JSON contract](json-contract.md#updatefinding) describes each finding. The field is left out when nothing is out of date.
+
+To learn about new releases, steno asks the npm registry for `steno-spec`'s metadata at most once a day. The request runs in a separate background process, so no command waits for it, and the answer is kept in a per-user cache file. It is one GET to the registry npm itself uses (`NPM_CONFIG_REGISTRY`, then the project's and your `.npmrc`, then `registry.npmjs.org`). It sends no project data and no login token. No other command starts it, and the language server and the editor plugins never do.
+
+Turn it off in any of three ways; the skill checks, which only read local files, keep working:
+
+| How | Scope |
+|---|---|
+| `updateCheck: false` in `.steno/config.yaml` | This project. |
+| `STENO_NO_UPDATE_CHECK=1` (any non-empty value) | Wherever the variable is set. |
+| `CI` set to anything but `false` or `0` | CI runners, which set it on their own. |
 
 ---
 
@@ -236,6 +278,8 @@ W requirements.md:21 R1.3  vague wording: fast — make it testable  [ears/vague
 ```
 
 Each line shows the level (`E` for error, `W` for warning), the file and line, the item's ID, the problem, and the rule name in brackets. The full list of rules is in [Concepts](concepts.md#lint-rules).
+
+Its `--help` also lists the *EARS forms* an acceptance criterion takes, what the criteria should cover and what stays out of them.
 
 ### `steno approve <brief|requirements|design|tasks> [spec]`
 

@@ -93,7 +93,7 @@ These are the rules in the code that keep those promises. Changes are easier to 
 4. **One canonical skills folder.** Skills live in `.agents/skills/`; `steno init` links or copies them into each agent's own path. No per-agent prompt forks.
 5. **Review never runs in the context that wrote the document.** Reviewers see only the `steno review` packet. If the harness cannot start a sub-agent, the skill stops instead.
 6. **Core is a library.** Anything that needs spec data calls core or `steno --json`; nothing re-implements parsing.
-7. **No model inside.** The CLI, the language server, the extension and the Paseo and Orca plugins make no model call and no network request.
+7. **No model inside.** The CLI, the language server, the extension and the Paseo and Orca plugins make no model call and no network request. The one exception is the CLI's release check: at most once a day, in a background process, it sends one GET for `steno-spec`'s metadata to the npm registry the user has configured, with no project data and no token. Only `steno status`, `steno next` and `steno update` start it, and the plugins turn it off for the copy they run.
 8. **The JSON contract only grows.** Within one protocol version no field is removed, renamed or retyped and no error code is added, so a client written today keeps working.
 
 ## Code style

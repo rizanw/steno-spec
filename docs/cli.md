@@ -260,6 +260,8 @@ Each phase skill runs this as its first step. A file therefore only appears once
 
 Its `--help` also carries the *Design skill* steps the design and tasks skills follow for a UI spec. See [Design skills](concepts.md#design-skills).
 
+Its `--help` also carries the *Design skill* steps the design and tasks skills follow for a UI spec; see [Design skills](concepts.md#design-skills).
+
 ---
 
 ## Seeing where things stand

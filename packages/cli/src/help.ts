@@ -33,6 +33,8 @@ Design skill
       - Mode: n/a
 
     Nothing else here: no colours, fonts or sizes. Those belong in the design system file and ui.md.
+    A spec that is not a UI spec has no heading at all. As in every spec file, never leave a heading
+    empty: "steno lint" warns with spec/empty-section.
     Then run "steno show D-visual" to confirm the id resolves. Later, "steno show D-visual" reporting
     not-found means the spec uses no design skill; it is not an error to stop on.
 

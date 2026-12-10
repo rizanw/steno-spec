@@ -153,8 +153,14 @@ jobs:
           version=${{ needs.tag.outputs.version }}
           if pnpm exec vsce show rzndwb.steno-vscode --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.exit(JSON.parse(s).versions.some(v=>v.version===process.argv[1])?0:1))' "$version"; then
             echo "steno-vscode $version is already on the Marketplace, skipping"
+          # The Marketplace lists a new version only once it has verified it, which can take an hour, so a resumed run
+          # may not see the version it published and try again; the refusal it gets is the same answer, not a failure.
+          elif ! out=$(pnpm exec vsce publish --oidc --packagePath steno-vscode-$version.vsix ${{ needs.tag.outputs.pre-release }} 2>&1); then
+            echo "$out"
+            grep -q "already exists" <<< "$out" || exit 1
+            echo "steno-vscode $version was already published to the Marketplace, skipping"
           else
-            pnpm exec vsce publish --oidc --packagePath steno-vscode-$version.vsix ${{ needs.tag.outputs.pre-release }}
+            echo "$out"
           fi
       - name: Publish to Open VSX
         working-directory: packages/vscode

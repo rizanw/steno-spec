@@ -2,9 +2,9 @@ name: Publish site
 
 # Builds the website from a release tag and puts it live on GitHub Pages. release.yml calls this after a release that
 # npm installs by default (`latest`), so the docs on the site describe what `npm install -g steno-spec` installs.
-# Started by hand, it publishes the tag given, or the newest v* tag; starting it on a pre-release tag is how a person
-# chooses to show docs for `next`. A tag pushed by a workflow starts no other workflow, so `push: tags` would never
-# fire for a release.
+# Started by hand, it publishes the tag given, or the newest release tag (an even minor, which npm installs as
+# `latest`); naming a pre-release tag is how a person chooses to show docs for `next`. A tag pushed by a workflow
+# starts no other workflow, so `push: tags` would never fire for a release.
 #
 # If the build or the site check fails, the deploy job never runs and Pages keeps serving the last deployment.
 on:
@@ -34,6 +34,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -47,9 +48,10 @@ jobs:
           INPUT: ${{ inputs.tag }}
         run: |
           tag="$INPUT"
-          # Newest by version, not by date, across every minor: v0.10.0 comes after v0.9.3.
-          [ -n "$tag" ] || tag=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
-          [ -n "$tag" ] || { echo "::error::no v* tag to publish"; exit 1; }
+          # Newest by version, not by date: v0.10.0 comes after v0.9.3. An odd minor is a pre-release (release.yml),
+          # so it is skipped here: an empty tag must never put `next` docs on the site.
+          [ -n "$tag" ] || tag=$(git tag --list 'v*' --sort=-v:refname | awk -F. '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && $2 % 2 == 0 && !n++')
+          [ -n "$tag" ] || { echo "::error::no release tag (v<major>.<even minor>.<patch>) to publish"; exit 1; }
           git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null || { echo "::error::no tag $tag"; exit 1; }
           git checkout --quiet "refs/tags/$tag"
           echo "Publishing the site from $tag"

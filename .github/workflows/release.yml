@@ -32,6 +32,7 @@ permissions:
 jobs:
   # Tests run before the tag exists: once pushed, a tag can be listed by Orca's directory within the hour.
   tag:
+    if: github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     permissions:
       contents: write

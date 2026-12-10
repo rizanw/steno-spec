@@ -246,7 +246,7 @@ A spec is a UI spec when its requirements, or the files its design names, descri
 - `host`: the UI sits in a plugin or extension of another app and follows that app's look.
 - `brand`: the UI has a look of its own.
 
-The answer becomes a two-line section in `design.md`, before `## Testing Strategy` and with no `_Satisfies_` footer. A declined offer is recorded the same way, as `Design skill: none` and `Mode: n/a`. Colours, fonts and sizes never go here.
+The answer becomes a two-line section in `design.md`, before `## Testing Strategy` and with no `_Satisfies_` footer. A declined offer is recorded the same way, as `Design skill: none` and `Mode: n/a`. A spec with no UI gets no section; like any heading in requirements, design or tasks, it never stands empty ([`spec/empty-section`](#lint-rules)). Colours, fonts and sizes never go here.
 
 ```md
 ## Visual Design {#D-visual}

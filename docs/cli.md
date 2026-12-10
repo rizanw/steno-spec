@@ -258,6 +258,8 @@ Writes the empty template for the current phase (`requirements.md`, `bugfix.md`,
 
 Each phase skill runs this as its first step. A file therefore only appears once someone has actually started that phase; until then, `steno status` says that file is `not started`.
 
+Its `--help` also carries the *Design skill* steps the design and tasks skills follow for a UI spec; see [Design skills](concepts.md#design-skills).
+
 ---
 
 ## Seeing where things stand

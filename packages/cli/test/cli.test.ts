@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, 
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { outlineOf, type DocKind } from '@steno/core';
+import { AGENTS, outlineOf, type DocKind } from '@steno/core';
 
 const BIN = fileURLToPath(new URL('../bin/steno.js', import.meta.url));
 
@@ -23,6 +23,38 @@ beforeAll(() => {
 });
 
 describe('steno CLI', () => {
+  it('scaffold --help carries the design skill steps without naming any agent or skill folder', () => {
+    const { steno } = project();
+    const r = steno('scaffold', '--help');
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/^Design skill$/m);
+    expect(r.out).toContain('for example impeccable');
+    expect(r.out).toContain('## Visual Design {#D-visual}');
+    expect(r.out).toContain('- Design skill: none');
+    for (const a of AGENTS) {
+      expect(r.out.toLowerCase()).not.toContain(a.key);
+      expect(r.out).not.toContain(a.label);
+    }
+    expect(r.out).not.toMatch(/\.claude|\.agents/);
+    expect(r.out.match(/impeccable/g)).toHaveLength(1);
+    const order = ['  Offer', '  Visual Design form', '  Before approval', '  Set-up task', '1. Run the skill', '5. Run: steno steer lint', '  UI task marking', '  ui.md form'].map(h => r.out.indexOf(h));
+    expect(order.every(i => i >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('the ui.md form in scaffold --help passes the steering check', () => {
+    const { dir, steno } = project();
+    const help = steno('scaffold', '--help').out;
+    const form = help.slice(help.indexOf('      # UI')).split('\n').map(l => l.slice(6)).join('\n');
+    mkdirSync(join(dir, '.steno', 'steering'), { recursive: true });
+    mkdirSync(join(dir, 'ui'));
+    writeFileSync(join(dir, 'ui', 'page.tsx'), 'export {};\n');
+    writeFileSync(join(dir, '.steno', 'steering', 'ui.md'), `---\ninclusion: fileMatch\nfileMatchPattern: "ui/**"\n---\n${form}`);
+    const r = steno('steer', 'lint');
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/^0 errors/m);
+  });
+
   it('init sets up .steno, the canonical skills and per-agent skills', () => {
     const { dir, steno } = project();
     const r = steno('init', '--agent', 'claude,codex');

@@ -173,6 +173,21 @@ describe('design: validates alias, over-tagging, overlap, overview footer', () =
   });
 });
 
+describe('design: visual design section', () => {
+  const reqs = parseRequirements(`# R\n\n## Requirements\n\n### Requirement 1: A\n\n**User Story:** As a u, I want p, so that b.\n\n#### Acceptance Criteria\n\n1. THE X SHALL a.\n`);
+  const withSkill = (skill: string, mode: string) => `# D\n\n## Overview\nx\n\n## Components\n### A {#D-a}\n_Satisfies: 1.1_\nx\n\n## Visual Design {#D-visual}\n- Design skill: ${skill}\n- Mode: ${mode}\n\n## Testing Strategy\nx\n`;
+  for (const [skill, mode] of [['impeccable', 'host'], ['none', 'n/a']]) {
+    it(`parses the two-line form naming skill "${skill}" as its own section and lints clean`, () => {
+      const doc = parseDesign(withSkill(skill, mode));
+      const visual = doc.sections.find(s => s.id === 'D-visual')!;
+      expect(visual.body).toContain(`- Design skill: ${skill}`);
+      expect(visual.body).toContain(`- Mode: ${mode}`);
+      expect(visual.body).not.toContain('Testing Strategy');
+      expect(lintDesign(doc, reqs).filter(i => i.level === 'error')).toEqual([]);
+    });
+  }
+});
+
 describe('checkpoints', () => {
   const raw = `# T\n\n- [ ] 1. A\n  - [ ] 1.1 a\n    - _Requirements: 1.1_\n  - [ ] 1.2 b\n    - _Requirements: 1.2_\n- [ ] 2. Checkpoint — A end to end\n- [ ] 3. B\n  - [ ] 3.1 c\n    - _Requirements: 2.1_\n  - [ ] 3.2 Checkpoint — B\n- [ ] 4. Final checkpoint\n`;
   const doc = parseTasks(raw);

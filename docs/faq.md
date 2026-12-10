@@ -28,4 +28,4 @@ Yes. steno reads Kiro's spec files as they are, and its steering files use Kiro'
 
 ## How is steno different from Kiro or Spec Kit?
 
-Kiro runs in one IDE. steno uses the same file format and flow but works in any agent. Spec Kit also works across agents, but it puts the whole spec in the prompt. steno keeps its skills short and gives the agent one task's packet at a time.
+Kiro runs in one IDE. steno uses the same file format and flow but works in any agent. Spec Kit also works across agents, but it puts the whole spec in the prompt. steno keeps its skills short and gives the agent one task's packet at a time. See [Token budget, by design](concepts.md#token-budget-by-design).

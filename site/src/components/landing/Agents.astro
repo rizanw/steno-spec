@@ -1,9 +1,10 @@
 ---
 import { agents } from '../../lib/landing-facts.js';
+import { REPO, githubRef } from '../../lib/links.js';
 
 // The editor integrations, each linking where it is installed from. The wording follows docs/agents.md.
 const editors = [
-  { name: 'VS Code', href: 'https://github.com/rizanw/steno-spec/blob/main/packages/vscode/README.md', what: 'Your specs in your code editor sidebar, with lint problems right on the line. Also works in VSCodium, Cursor, and Windsurf.' },
+  { name: 'VS Code', href: `${REPO}/blob/${githubRef()}/packages/vscode/README.md`, what: 'Your specs in your code editor sidebar, with lint problems right on the line. Also works in VSCodium, Cursor, and Windsurf.' },
   { name: 'Paseo', href: 'https://paseo.sh/plugins/rizanw/steno', what: 'Your specs in Paseo tab in every workspace. steno drafts the prompt in your agent’s chat box and you press send.' },
   { name: 'Orca', href: 'https://orca.dev/plugins/rizanw/steno-spec', what: 'Your specs in Orca panel beside each branch. steno opens your agent there with the prompt already typed.' },
 ];

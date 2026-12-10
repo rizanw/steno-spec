@@ -1,6 +1,6 @@
 # Agents & integrations
 
-Which coding agents steno installs its skills for, and the editors and tools it works inside.
+This page lists the coding agents steno installs its skills for, and the editors and tools it works in.
 
 ## Supported agents
 
@@ -17,7 +17,7 @@ Which coding agents steno installs its skills for, and the editors and tools it 
 | `gemini` | Gemini CLI | `.gemini/skills/` | |
 | `kiro` | Kiro | `.kiro/skills/` | see [Coming from Kiro](#coming-from-kiro) |
 
-The canonical skills always live in `.agents/skills/`, the path of the open Agent Skills spec. Every other agent gets a relative symlink per skill, or a copy with `--copy`. Claude Code and Codex get the most testing. The others install to their documented skills paths.
+The canonical skills always live in `.agents/skills/`, the path of the open Agent Skills spec. Every other agent gets a relative symlink per skill, or a copy with `--copy`. Claude Code and Codex get the most testing. The others install to the skills folder each one documents, and are tested less.
 
 ### Any other agent
 
@@ -52,7 +52,7 @@ by agent:
 | Agent | Form |
 |---|---|
 | Claude Code, GitHub Copilot Chat | `/steno-run T3.1 my-spec` |
-| Codex CLI | `$steno-run T3.1 my-spec` |
+| OpenAI Codex | `$steno-run T3.1 my-spec` |
 | Gemini CLI, OpenCode | `Use the steno-run skill with: T3.1 my-spec` |
 
 ### Adding an agent

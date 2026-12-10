@@ -1,5 +1,6 @@
 ---
 import { createMarkdownProcessor } from '@astrojs/markdown-remark';
+import GithubSlugger from 'github-slugger';
 import { fileURLToPath } from 'node:url';
 import remarkRepoLinks from '../../plugins/remark-repo-links.js';
 import { readFaq } from '../../lib/faq.js';
@@ -10,8 +11,11 @@ const faq = readFaq(docs['../../../../docs/faq.md']);
 const root = new URL('../../../../', import.meta.url);
 const md = await createMarkdownProcessor({ remarkPlugins: [[remarkRepoLinks, { root: fileURLToPath(root) }]] });
 const fileURL = new URL('docs/faq.md', root);
-// Each question gets an id from its words, so one answer can be linked to directly.
-const slug = (q: string) => 'faq-' + q.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// Each question gets the id GitHub gives its heading in faq.md, so a doc's link to `faq.md#<question>` lands on that
+// answer here too. The page title is slugged first, as GitHub does, so repeated words number the same way.
+const slugger = new GithubSlugger();
+slugger.slug('FAQ');
+const slug = (q: string) => slugger.slug(q);
 const entries = await Promise.all(faq.map(async ({ question, answerMd }) => ({ question, id: slug(question), html: (await md.render(answerMd, { fileURL })).code })));
 ---
 

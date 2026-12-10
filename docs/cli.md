@@ -197,7 +197,7 @@ The slug must be kebab-case: lowercase words joined by hyphens.
 
 ### `steno quick <slug>`
 
-Starts a **quick** spec: requirements, design and tasks are all written at once, with no approval steps, and the spec goes straight to the execute phase. Use it for small changes you already understand well. Takes `-t, --title` and `-d, --description` like `steno new`; and the description goes into `requirements.md`.
+Starts a **quick** spec: requirements, design and tasks are all written at once, with no approval steps, and the spec goes straight to the execute phase. Use it for small changes you already understand well. It takes the same `-t, --title` and `-d, --description` options as `steno new`. The description goes into `requirements.md`.
 
 ### `steno import <dir> [slug]`
 
@@ -259,8 +259,6 @@ Writes the empty template for the current phase (`requirements.md`, `bugfix.md`,
 Each phase skill runs this as its first step. A file therefore only appears once someone has actually started that phase. Until then, `steno status` says that file is `not started`.
 
 Its `--help` also carries the *Design skill* steps the design and tasks skills follow for a UI spec. See [Design skills](concepts.md#design-skills).
-
-Its `--help` also carries the *Design skill* steps the design and tasks skills follow for a UI spec; see [Design skills](concepts.md#design-skills).
 
 ---
 

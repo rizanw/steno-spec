@@ -43,7 +43,7 @@ Every gated stage ends the same way. The first two steps loop back to the same d
 After the last task, a drift review compares the finished code with the spec.
 
 A spec's phase lives in `spec.yaml`. Through the gated stages only an approval moves it forward, and only when `steno lint` has no errors for that file (unless `steno approve --force`). Finishing the last task moves the spec from execute to done, and reopening a task moves it back. A done spec that gets new, unticked tasks in `tasks.md` counts as in execute again, and `steno reopen` moves a done spec back before you write them.
-Approving writes nothing. The next file's skeleton is written by `steno scaffold` when its phase skill starts. So a file only exists once its phase has begun, and the agent still never starts from a blank page.
+Approving writes nothing. When the next phase's skill starts, it runs `steno scaffold`, which writes that phase's file as an empty template. A file therefore exists only once its phase has begun, and the agent still never starts from a blank page.
 
 Two modes:
 
@@ -246,7 +246,7 @@ A spec is a UI spec when its requirements, or the files its design names, descri
 - `host`: the UI sits in a plugin or extension of another app and follows that app's look.
 - `brand`: the UI has a look of its own.
 
-The answer becomes a two-line section in `design.md`, before `## Testing Strategy` and with no `_Satisfies_` footer. A declined offer is recorded the same way, as `Design skill: none` and `Mode: n/a`. A spec with no UI gets no section. Like any heading in requirements, design or tasks, it never stands empty ([`spec/empty-section`](#lint-rules)). Colours, fonts and sizes never go here.
+The answer becomes a two-line section in `design.md`, before `## Testing Strategy` and with no `_Satisfies_` footer. A declined offer is recorded the same way, as `Design skill: none` and `Mode: n/a`. A spec with no UI gets no section. When the section is there, it is never left empty: like any empty heading in requirements, design or tasks, it fails lint ([`spec/empty-section`](#lint-rules)). Colours, fonts and sizes never go here.
 
 ```md
 ## Visual Design {#D-visual}
@@ -262,15 +262,13 @@ When a skill is recorded and `.steno/steering/ui.md` does not exist yet, the tas
 
 ## Token budget, by design
 
-- Each skill is 20–50 lines, and CI fails any `SKILL.md` over 80 lines or 1200 tokens (`pnpm lint:skills`).
-- Templates, validation, traceability and task state live in the CLI, at zero tokens.
-- Agents fetch by stable id (`steno show R1.2`, `D-auth`, `T2.1`), never `cat` the whole spec.
-- Steering files enter a packet only when their `fileMatchPattern` matches the task's files, and
-  `steno steer lint` caps the `always` ones together (`steeringBudget`, 4000 tokens by default, about 2% of
-  a 200k window; Kiro's three files cost about 1900) and flags files too thin to brief anyone.
-- `steno steer scan` suggests steering files from manifests and folders at zero tokens: the core
-  `product`, `tech`, `structure`, plus `database`, `api`, `auth`, `i18n`, `ui`, `testing`, `infra`,
-  `ci`, `messaging` or `domain` only when the repo shows evidence for them.
+steno keeps what the agent reads small:
+
+- Each skill is 20–50 lines. CI fails any `SKILL.md` over 80 lines or 1200 tokens (`pnpm lint:skills`).
+- Templates, validation, traceability and task state live in the CLI, so they cost the agent no tokens.
+- The agent fetches what it needs by id (`steno show R1.2`, `D-auth`, `T2.1`) instead of reading the whole spec.
+- A steering file goes into a packet only when its `fileMatchPattern` matches the task's files. `steno steer lint` caps the `always` files together at `steeringBudget`: 4000 tokens by default, about 2% of a 200k-token window. For comparison, Kiro's three steering files come to about 1900 tokens. Lint also flags files too thin to brief anyone.
+- `steno steer scan` suggests steering files from manifests and folder names, without the agent spending tokens. It always suggests `product`, `tech` and `structure`, and suggests `database`, `api`, `auth`, `i18n`, `ui`, `testing`, `infra`, `ci`, `messaging` or `domain` only when the repo shows evidence for them.
 
 ## State and change tracking
 

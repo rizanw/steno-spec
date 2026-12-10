@@ -6,6 +6,8 @@ import { AGENTS } from '@steno/core';
 const ORCA_IDS: Record<string, string> = {
   codex: 'codex', opencode: 'opencode', antigravity: 'antigravity', claude: 'claude',
   cursor: 'cursor', copilot: 'copilot', gemini: 'gemini', kiro: 'kiro',
+  codebuddy: 'codebuddy', grok: 'grok', qoder: 'qoder', qwen: 'qwen-code', pi: 'pi', droid: 'droid',
+  devin: 'devin', muse: 'muse', zcode: 'zcode', hermes: 'hermes', dsh: 'dsh',
 };
 
 /** The Orca id that starts the agent steno calls `key`, if Orca can start it. */

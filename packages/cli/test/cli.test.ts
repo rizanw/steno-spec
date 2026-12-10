@@ -32,7 +32,8 @@ describe('steno CLI', () => {
     expect(r.out).toContain('## Visual Design {#D-visual}');
     expect(r.out).toContain('- Design skill: none');
     for (const a of AGENTS) {
-      expect(r.out.toLowerCase()).not.toContain(a.key);
+      // A whole word, so a key that is part of an ordinary word ("cline" in "Declined") does not count as naming the agent.
+      expect(r.out).not.toMatch(new RegExp(`\\b${a.key}\\b`, 'i'));
       expect(r.out).not.toContain(a.label);
     }
     expect(r.out).not.toMatch(/\.claude|\.agents/);
@@ -76,6 +77,45 @@ describe('steno CLI', () => {
     for (const a of agents) expect(Object.keys(a).sort()).toEqual(['key', 'label']);
     expect(agents.map(a => a.key)).toContain('claude');
     expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('init --list-agents prints key, label and skills folder in three aligned columns', () => {
+    const { dir, steno } = project();
+    const r = steno('init', '--list-agents');
+    expect(r.code).toBe(0);
+    const lines = r.out.trimEnd().split('\n');
+    expect(lines).toHaveLength(AGENTS.length);
+    expect(lines).toContain('claude       Claude Code         .claude/skills/');
+    expect(lines).toContain('antigravity  Google Antigravity  .agents/skills/');
+    expect(lines).toContain('codearts     CodeArts            .codeartsdoer/skills/');
+    expect(lines).toContain('trae         Trae                .trae/skills/');
+    AGENTS.forEach((a, i) => {
+      expect(lines[i].split(/ {2,}/)).toEqual([a.key, a.label, `${a.skillsDir}/`]);
+      expect(lines[i].indexOf(a.label)).toBe(lines[0].indexOf(AGENTS[0].label));
+      expect(lines[i].lastIndexOf(a.skillsDir)).toBe(lines[0].lastIndexOf(AGENTS[0].skillsDir));
+    });
+    expect(r.out).not.toMatch(/untested|experimental|unverified/i);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('init --list-agents --json lists every agent with only its key and label', () => {
+    const { steno } = project();
+    const r = steno('init', '--list-agents', '--json');
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.out).agents).toEqual(AGENTS.map(({ key, label }) => ({ key, label })));
+  });
+
+  it('init for an agent without a sub-agent folder installs its skills and no reviewers', () => {
+    const { dir, steno } = project();
+    const r = steno('init', '--agent', 'trae', '--json');
+    expect(r.code).toBe(0);
+    const result = JSON.parse(r.out) as { agents: Record<string, string>; reviewers: Record<string, string[]> };
+    expect(Object.keys(result.agents)).toEqual(['trae']);
+    expect(result.reviewers).toEqual({});
+    expect(existsSync(join(dir, '.trae', 'skills', 'steno-spec', 'SKILL.md'))).toBe(true);
+    expect(readdirSync(join(dir, '.trae'))).toEqual(['skills']);
+    expect(existsSync(join(dir, '.claude'))).toBe(false);
+    expect(readFileSync(join(dir, '.steno', 'config.yaml'), 'utf8')).toMatch(/trae/);
   });
 
   it('init makes no network request: no http, https, net or tls import and no fetch', () => {

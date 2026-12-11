@@ -23,10 +23,14 @@ This document describes every JSON shape that the steno language server (`steno 
 | `steno/taskDone`, `steno/taskReopen`, `steno/approve` and `steno/specReopen` requests; `steno done`, `steno approve`, `steno reopen`, `steno new`, `steno quick` and `steno import` with `--json` | [ChangeResult](#changeresult) |
 | `steno lint --json`, `steno steer lint --json` | [DiagnosticList](#diagnosticlist) |
 | `steno show requirements\|design\|tasks --json` | [Outline](#outline) |
+| `steno update --json` | [UpdateResult](#updateresult) |
 | Any refused request, and any failed command run with `--json` | [StructuredError](#structurederror) |
 | `textDocument/codeLens`, `textDocument/documentSymbol` | steno fields inside the standard protocol messages: see [Task lenses](#task-lenses) and [Outline symbols](#outline-symbols) |
 
-The `--json` output of every other command (`status`, `next`, `trace`, `review`, `steer list` and the rest) is **outside the contract** and can change in any release. The one exception is a failure: a failed command run with `--json` always writes a [StructuredError](#structurederror).
+The `--json` output of every other command (`status`, `next`, `trace`, `review`, `steer list` and the rest) is **outside the contract** and can change in any release, with two exceptions:
+
+- A failed command run with `--json` always writes a [StructuredError](#structurederror).
+- `steno status --json` and `steno next --json` carry `updates?: UpdateFinding[]` (see [UpdateFinding](#updatefinding)) when something is out of date, and leave the field out otherwise. For `status` it sits on the result. For `next` it sits on the task object. When no task is left, `next` prints `null` and the findings are not reported.
 
 The server also sends the `steno/treeChanged` notification when a spec or steering file, the `.steno` folder or the configuration changes on disk, and after each change it applies itself. It carries no data. A Client that shows the tree asks for it again.
 
@@ -193,8 +197,34 @@ The server publishes the same findings as standard `textDocument/publishDiagnost
 | `field?` | `string` | The request field or argument that was wrong. |
 | `file?` | `string` | The file concerned. |
 | `spec?` | `string` | The spec concerned. |
-| `reason?` | `string` | Why the file cannot be used. |
-| `findings?` | `Diagnostic[]` | `lint-blocked` only: the errors that block the approval. |
+| `reason?` | `string` | Why the file cannot be used. From `steno update`: `cli-older` or `edited-skills`. |
+| `findings?` | `Diagnostic[]` | `lint-blocked`: the errors that block the approval. `failed` from `steno update` with `reason` `edited-skills`: one finding per edited skill, rule `skills/edited`. |
+
+### UpdateResult
+
+What `steno update` did. A refusal is a [StructuredError](#structurederror) with code `failed` and `reason` `cli-older` (this steno is older than the one that installed the skills) or `edited-skills` (with `findings`).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `protocolVersion` | `number` | |
+| `updated` | `string[]` | The skill folders whose content changed. Empty with `--check` and when up to date. |
+| `upToDate?` | `true` | Nothing needed installing. |
+| `copiedFallback?` | `true` | Symlinks were refused, so agent folders were copied instead. |
+| `updates` | `UpdateFinding[]` | What is still out of date after the update, or with `--check`, what is out of date now. |
+
+### UpdateFinding
+
+One thing that is out of date, and the single command that fixes it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `kind` | `"newer-release" \| "skills-outdated" \| "cli-older-than-skills" \| "agent-folder-differs"` | |
+| `message` | `string` | One line for a person, ending with the command. |
+| `command` | `string` | `npm install -g steno-spec`, `steno update`, or `steno update --force` for an agent folder that differs while a skill was edited in `.agents/skills`. |
+| `current?` | `string` | Version kinds: the running steno version. |
+| `latest?` | `string` | `newer-release`: the published version. `cli-older-than-skills`: the version that installed the skills. |
+| `skills?` | `string[]` | Skills kinds: the skill folders that differ. |
+| `folder?` | `string` | `agent-folder-differs`: the agent's skills folder. |
 
 ## Error codes
 

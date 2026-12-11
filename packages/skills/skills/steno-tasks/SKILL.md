@@ -23,3 +23,5 @@ When the request ends with a spec name (`my-spec`), append the spec name to ever
 3. Run `steno lint tasks`. Fix unknown ids. Every requirement should be covered (`tasks/uncovered-req`).
 4. Check `steno trace --criteria`: no criterion on zero tasks, few on more than two. Show `steno show tasks` and `steno trace` to the user and ask for approval.
 5. On approval run `steno approve tasks`. Phase becomes `execute`; hand over to the `steno-run` skill.
+
+If a steno command prints a `steno:` update notice or an `updates` field, tell the user; never install or upgrade steno or a plugin, and run `steno update` only when the user asks.

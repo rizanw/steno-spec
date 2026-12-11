@@ -1,7 +1,7 @@
 // Everything the panel and the worker say to each other. The panel never reads files or runs steno: it sends one
 // of these requests and draws the snapshots the worker posts. Orca names each request, so the union below is also
 // declared to Orca as its typed request map, which both sides then check against.
-import type { StructuredError } from '@steno/core';
+import type { StructuredError, UpdateFinding } from '@steno/core';
 import type { PanelAction, PanelRow } from '@steno/core/host';
 import type { AgentSteno, ServerState } from '@steno/host';
 
@@ -19,7 +19,7 @@ export type Form = 'newSpec' | 'setUp' | 'agentPick' | 'defaultAgent' | 'reopenC
  */
 export type Request =
   | { type: 'steno.panel' }
-  | { type: 'steno.act'; key: string; action: PanelAction | 'restart' | 'chooseAgent' }
+  | { type: 'steno.act'; key: string; action: PanelAction | 'restart' | 'chooseAgent' | 'refreshSkills' }
   | { type: 'steno.submit'; form: Form; key?: string; answers: Record<string, string> }
   | { type: 'steno.recheck' };
 
@@ -37,9 +37,9 @@ export type ActResult =
   | { refusal: StructuredError }
   | { nothing: string };
 
-/** Everything the panel draws for the active worktree, sent whole on every change. */
+/** Everything the panel draws for the active worktree, sent whole on every change. `updates` is empty until the skills were checked. */
 export interface Snapshot {
-  specRows: PanelRow[]; steeringRows: PanelRow[]; server: ServerState; agentSteno: AgentSteno; refusal?: StructuredError;
+  specRows: PanelRow[]; steeringRows: PanelRow[]; server: ServerState; agentSteno: AgentSteno; updates: UpdateFinding[]; refusal?: StructuredError;
   /** the agent this worktree hands work to without asking; none until the user picks one */
   defaultAgent?: string;
 }

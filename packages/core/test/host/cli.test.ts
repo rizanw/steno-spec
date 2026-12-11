@@ -2,7 +2,7 @@
 // a CLI that cannot start, and Set Up refused inside another steno project.
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { listAgents, newSpec, setUp, type NewSpecRequest, type RunCli } from '../../src/host/cli.js';
+import { checkSkills, listAgents, newSpec, refreshSkills, setUp, type NewSpecRequest, type RunCli } from '../../src/host/cli.js';
 import type { CliExit } from '../../src/host/refusal.js';
 
 const ROOT = '/work/app';
@@ -155,5 +155,39 @@ describe('listAgents', () => {
       expect(await listAgents(fake({ json }).run, ROOT))
         .toEqual({ ok: false, error: { protocolVersion: 1, code: 'failed', message: 'steno init gave an answer the host cannot read' } });
     }
+  });
+});
+
+describe('checkSkills', () => {
+  const outdated = { kind: 'skills-outdated', message: 'm', command: 'steno update', skills: ['steno-run'] };
+
+  it('asks update for a check only, and keeps the findings it knows', async () => {
+    const f = fake({ json: { updated: [], updates: [outdated, { kind: 'from-a-newer-cli', message: 'm', command: 'c' }] } });
+    expect(await checkSkills(f.run, ROOT)).toEqual({ ok: true, value: { updates: [outdated] } });
+    expect(f.args()).toEqual(['--root', ROOT, '--json', 'update', '--check']);
+  });
+
+  it('fails an answer with no list of findings', async () => {
+    expect(await checkSkills(fake({ json: { updated: [] } }).run, ROOT))
+      .toMatchObject({ ok: false, error: { message: 'steno update gave an answer the host cannot read' } });
+  });
+});
+
+describe('refreshSkills', () => {
+  it('runs update, with --force only when asked, and keeps what it rewrote', async () => {
+    const f = fake({ json: { updated: ['steno-run'], copiedFallback: true, updates: [] } });
+    expect(await refreshSkills(f.run, ROOT)).toEqual({ ok: true, value: { updated: ['steno-run'] } });
+    expect(f.args()).toEqual(['--root', ROOT, '--json', 'update']);
+    const forced = fake({ json: { updated: [], upToDate: true, updates: [] } });
+    expect(await refreshSkills(forced.run, ROOT, true)).toEqual({ ok: true, value: { updated: [], upToDate: true } });
+    expect(forced.args()).toEqual(['--root', ROOT, '--json', 'update', '--force']);
+  });
+
+  it('passes a refusal over edited skills on with its reason and findings', async () => {
+    const refusal = {
+      protocolVersion: 1, code: 'failed', message: 'skills edited', reason: 'edited-skills',
+      findings: [{ file: '.agents/skills/steno-run', line: 1, severity: 'error', rule: 'skills/edited', message: 'edited' }],
+    };
+    expect(await refreshSkills(fake({ code: 1, json: refusal }).run, ROOT)).toEqual({ ok: false, error: refusal });
   });
 });

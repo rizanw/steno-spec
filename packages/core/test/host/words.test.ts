@@ -2,7 +2,10 @@
 // project keeps its documents, and how each agent takes a skill call.
 import { describe, it, expect } from 'vitest';
 import { REQUESTS, TREE_CHANGED } from '../../src/host/requests.js';
-import { reopenWording, reopenedMessage } from '../../src/host/wording.js';
+import {
+  agentStenoWarning, installCommand, newerSkillsNotice, refreshedMessage, refreshRefusal, reopenWording, reopenedMessage, skillsNotices,
+} from '../../src/host/wording.js';
+import type { StructuredError, UpdateFinding } from '../../src/contract.js';
 import { DEFAULT_STEERING_DIR, documentPath, specsDir, steeringDir } from '../../src/host/paths.js';
 import { callForm } from '../../src/host/calls.js';
 
@@ -58,5 +61,70 @@ describe('callForm', () => {
     expect(callForm('claude')).toBe('slash');
     expect(callForm('codex')).toBe('dollar');
     for (const agent of ['opencode', 'gemini', '', undefined]) expect(callForm(agent)).toBe('plain');
+  });
+});
+
+describe('skills notices', () => {
+  const outdated: UpdateFinding = { kind: 'skills-outdated', message: 'm', command: 'steno update', skills: ['steno-run', 'steno-spec'] };
+  const differs: UpdateFinding = { kind: 'agent-folder-differs', message: 'm', command: 'steno update', folder: '.claude/skills', skills: ['steno-design', 'steno-run'] };
+
+  it('gives outdated skills and differing agent folders one notice, with every name once and a refresh', () => {
+    expect(skillsNotices([outdated, differs], 'paseo')).toEqual([
+      { text: 'steno skills in this project are out of date (steno-design, steno-run, steno-spec).', refresh: true },
+    ]);
+  });
+
+  it('sends each plugin to its own store when the skills come from a newer steno, with no refresh', () => {
+    const newer: UpdateFinding = { kind: 'cli-older-than-skills', message: 'm', command: 'c', current: '0.2.0', latest: '0.3.0' };
+    expect(skillsNotices([newer], 'vscode')).toEqual([
+      { text: 'This project\'s skills come from a newer steno. Update the steno extension from the Visual Studio Marketplace or Open VSX.', refresh: false },
+    ]);
+    expect(newerSkillsNotice('paseo')).toContain('Update the steno plugin from Paseo plugins.');
+    expect(newerSkillsNotice('orca')).toContain('Update the steno plugin from Orca plugins.');
+  });
+
+  it('shows nothing for a newer release, which a plugin gets through its store', () => {
+    expect(skillsNotices([{ kind: 'newer-release', message: 'm', command: 'npm install -g steno-spec' }], 'orca')).toEqual([]);
+  });
+
+  it('says what a refresh rewrote, or that the skills were up to date', () => {
+    expect(refreshedMessage({ updated: ['steno-run', 'steno-spec'] })).toBe('Updated the steno skills: steno-run, steno-spec.');
+    expect(refreshedMessage({ updated: [], upToDate: true })).toBe('steno skills are up to date.');
+  });
+
+  it('names edited skills and the command that overwrites them when a refresh is refused', () => {
+    const error: StructuredError = {
+      protocolVersion: 1, code: 'failed', message: 'x', reason: 'edited-skills',
+      findings: [{ file: '.agents/skills/steno-run', line: 1, severity: 'error', rule: 'skills/edited', message: 'edited' }],
+    };
+    expect(refreshRefusal(error, 'orca')).toBe('These steno skills were edited since steno installed them: steno-run. Run `steno update --force` to overwrite them.');
+    expect(refreshRefusal({ ...error, reason: 'cli-older', findings: [] }, 'paseo')).toBe(newerSkillsNotice('paseo'));
+    expect(refreshRefusal({ protocolVersion: 1, code: 'not-set-up', message: 'run steno init' }, 'vscode')).toBe('run steno init');
+  });
+});
+
+describe('agentStenoWarning', () => {
+  const bundled = '0.2.0';
+  const install = installCommand(bundled);
+
+  it('pins the install command to the bundled version and says nothing when the agents\' steno matches', () => {
+    expect(install).toBe('npm install -g steno-spec@0.2.0');
+    expect(agentStenoWarning({ found: true, protocol: 1, version: '0.2.0', matches: true, bundled }, 'orca')).toBeUndefined();
+  });
+
+  it('names the bundled version when the agents have no steno, or an older or different one', () => {
+    expect(agentStenoWarning({ found: false, matches: false, bundled }, 'orca')).toBe(`Your coding agents have no steno command. This plugin bundles 0.2.0. Install it: ${install}`);
+    expect(agentStenoWarning({ found: true, protocol: 1, version: '0.1.4', matches: false, bundled }, 'orca'))
+      .toBe(`The steno your coding agents run is 0.1.4, older than this plugin's 0.2.0. Install the current one: ${install}`);
+    expect(agentStenoWarning({ found: true, protocol: 2, version: '0.9.0', matches: false, bundled }, 'paseo'))
+      .toBe(`The steno your coding agents run, 0.9.0, speaks protocol 2, not this plugin's 0.2.0. Install the current one: ${install}`);
+    expect(agentStenoWarning({ found: true, matches: false, bundled }, 'orca')).toContain('speaks an unknown protocol');
+  });
+
+  it('calls itself an extension in VS Code and a plugin elsewhere', () => {
+    const older = { found: true, protocol: 1, version: '0.1.4', matches: false, bundled };
+    expect(agentStenoWarning({ found: false, matches: false, bundled }, 'vscode')).toContain('This extension bundles 0.2.0.');
+    expect(agentStenoWarning(older, 'vscode')).toContain("older than this extension's 0.2.0");
+    expect(agentStenoWarning(older, 'paseo')).toContain("older than this plugin's 0.2.0");
   });
 });

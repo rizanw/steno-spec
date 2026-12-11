@@ -468,6 +468,67 @@
         },
         "optional": true
       }
+    },
+    "UpdateResult": {
+      "protocolVersion": {
+        "type": "number"
+      },
+      "updated": {
+        "type": {
+          "array": "string"
+        }
+      },
+      "upToDate": {
+        "type": "true",
+        "optional": true
+      },
+      "copiedFallback": {
+        "type": "true",
+        "optional": true
+      },
+      "updates": {
+        "type": {
+          "array": {
+            "ref": "UpdateFinding"
+          }
+        }
+      }
+    },
+    "UpdateFinding": {
+      "kind": {
+        "type": {
+          "enum": [
+            "newer-release",
+            "skills-outdated",
+            "cli-older-than-skills",
+            "agent-folder-differs"
+          ]
+        }
+      },
+      "message": {
+        "type": "string"
+      },
+      "command": {
+        "type": "string"
+      },
+      "current": {
+        "type": "string",
+        "optional": true
+      },
+      "latest": {
+        "type": "string",
+        "optional": true
+      },
+      "skills": {
+        "type": {
+          "array": "string"
+        },
+        "optional": true
+      },
+      "folder": {
+        "type": "string",
+        "optional": true
+      }
     }
   }
 }

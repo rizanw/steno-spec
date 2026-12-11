@@ -3,10 +3,11 @@
 import { existsSync } from 'node:fs';
 import type { PluginHandlerContext } from '@getpaseo/plugin/server';
 import { panelRows, parentProject } from './vendor/host.mjs';
-import type { Action, PanelSnapshot } from '../shared/contracts';
+import type { Action, PanelSnapshot, UpdateFinding } from '../shared/contracts';
 import { UNCHECKED, type AgentSteno } from './agent-steno';
 import type { IntentStore } from './intent';
 import { listInstructions, watchInstructions } from './instructions';
+import type { SkillsChecks } from './skills';
 import type { FolderServer, ServerPool } from './pool';
 
 /** The window that gathers change signals into one push. */
@@ -24,8 +25,11 @@ export async function workspaceDirectory(paseo: PluginHandlerContext['paseo'], w
   return directory;
 }
 
-/** What a snapshot carries beyond the server's state: the agents' `steno` and an intent from the Command Center. */
-export interface SnapshotExtras { agentSteno?: AgentSteno; intent?: Action }
+/**
+ * What a snapshot carries beyond the server's state: the agents' `steno`, what is out of date in the skills, and an
+ * intent from the Command Center.
+ */
+export interface SnapshotExtras { agentSteno?: AgentSteno; updates?: UpdateFinding[]; intent?: Action }
 
 /** One snapshot from the server's last tree and diagnostics and the instruction files on disk now. */
 export async function buildSnapshot(server: FolderServer, extras: SnapshotExtras = {}): Promise<PanelSnapshot> {
@@ -39,6 +43,7 @@ export async function buildSnapshot(server: FolderServer, extras: SnapshotExtras
     diagnostics: Object.fromEntries(diagnostics),
     server: server.state,
     agentSteno: extras.agentSteno ?? UNCHECKED,
+    updates: extras.updates ?? [],
     ...(extras.intent ? { intent: extras.intent } : {}),
   };
 }
@@ -64,6 +69,10 @@ export interface PanelOptions {
   intents?: IntentStore;
   /** checks the agents' `steno` once per subscription; its answer is pushed like any other change */
   checkAgentSteno?: () => Promise<AgentSteno>;
+  /** checks the directory's skills; run once the server first reports a set-up project, and on each recheck */
+  checkSkills?: (directory: string) => Promise<UpdateFinding[]>;
+  /** where a refresh or a set-up asks the open panels to check the skills again */
+  skillsChecks?: SkillsChecks;
 }
 
 /**
@@ -79,6 +88,25 @@ export async function streamPanel(pool: ServerPool, stream: PanelStream, options
   const release = server.hold();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let agentSteno = UNCHECKED;
+  let updates: UpdateFinding[] = [];
+  // only the last check started is kept, so a slow first check cannot overwrite the answer after a refresh
+  let checks = 0;
+  const checkSkills = () => {
+    const check = ++checks;
+    options.checkSkills?.(directory).then(found => {
+      if (check !== checks || signal.aborted) return;
+      updates = found;
+      changed();
+    }, () => {});
+  };
+  // a folder that is not set up has no skills to check; the check runs when it becomes set up
+  let setUp = false;
+  const followSetUp = () => {
+    const now = server.tree !== undefined && !server.tree.notSetUp;
+    if (now && !setUp) checkSkills();
+    if (!now) { updates = []; checks++; }
+    setUp = now;
+  };
   // until the first push no change is sent on its own: the throttle window is shorter than a server's start, so a
   // signal before the first tree would otherwise push a `starting` snapshot with no rows ahead of the full one
   let opened = false;
@@ -88,7 +116,7 @@ export async function streamPanel(pool: ServerPool, stream: PanelStream, options
   let sending = Promise.resolve();
   const send = () => sending = sending.then(async () => {
     if (signal.aborted) return;
-    const snapshot = await buildSnapshot(server, { agentSteno, intent: options.intents?.take(workspaceId) });
+    const snapshot = await buildSnapshot(server, { agentSteno, updates, intent: options.intents?.take(workspaceId) });
     if (signal.aborted) return;
     log(`steno: panel ${workspaceId}: ${snapshot.specRows.length + snapshot.steeringRows.length} rows, server ${snapshot.server}`);
     // a push that fails means the subscriber is gone; its abort cleans up
@@ -99,14 +127,16 @@ export async function streamPanel(pool: ServerPool, stream: PanelStream, options
     timer = setTimeout(() => { timer = undefined; void send(); }, throttleMs);
   };
 
-  const off = server.onChange(changed);
+  const off = server.onChange(() => { followSetUp(); changed(); });
   const offIntent = options.intents?.onSet(workspaceId, changed);
-  signal.addEventListener('abort', () => { off(); offIntent?.(); release(); if (timer) clearTimeout(timer); }, { once: true });
+  const offRecheck = options.skillsChecks?.onRecheck(directory, () => { if (setUp) checkSkills(); });
+  signal.addEventListener('abort', () => { off(); offIntent?.(); offRecheck?.(); release(); if (timer) clearTimeout(timer); }, { once: true });
   options.checkAgentSteno?.().then(found => { agentSteno = found; changed(); }, () => {});
   // the watch starts before the first push, so a file written in between is either listed or signalled
   watchInstructions(directory, changed, signal);
 
   await firstTree(server);
+  followSetUp();
   // the first push is the full state, so every signal that came while waiting is covered by it
   opened = true;
   await send();

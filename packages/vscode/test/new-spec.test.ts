@@ -94,6 +94,11 @@ describe('bundledCli', () => {
     expect((await run(env)).stdout).toBe('1');
   });
 
+  it('keeps the CLI\'s release check off, so the extension makes no network request', async () => {
+    const env = fakeCli('nocheck', 'process.stdout.write(String(process.env.STENO_NO_UPDATE_CHECK));');
+    expect((await run(env)).stdout).toBe('1');
+  });
+
   it('reports a CLI that is not there as the crash Node gives', async () => {
     const exit = await run(join(dir, 'missing.mjs'));
     expect(exit.code).toBe(1);

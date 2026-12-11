@@ -47,6 +47,12 @@ orca plugin install rizanw.steno
 steno --version
 ```
 
+## Updating
+
+- **The CLI.** Run the install command again: `npm install -g steno-spec`. About once a day `steno status`, `steno next` and `steno update` look up the newest published version in the background, and when a newer one is out they print a line saying so on standard error. See [the release check](cli.md#the-release-check) to turn it off.
+- **The skills.** The skills `steno init` put in your project are copies of the CLI's. After you update the CLI, run `steno update` in each project to reinstall them; `status` and `next` remind you when they are behind. It refuses when you have edited a skill or when this steno is older than the one that installed them; see [`steno update`](cli.md#steno-update).
+- **VS Code, Paseo and Orca.** Each store updates its plugin, and each plugin carries its own copy of steno, so updating the CLI does not change them.
+
 ## Next
 
 [Set up your project](setup.md): add steno's skills for your agents and generate steering.

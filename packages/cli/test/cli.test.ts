@@ -1,18 +1,20 @@
 // End-to-end wiring: runs the built bin/steno.js in a temp project. Needs `pnpm build` first (CI builds before testing).
 import { describe, it, expect, beforeAll } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer, type IncomingHttpHeaders } from 'node:http';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { AGENTS, outlineOf, type DocKind } from '@steno/core';
+import { AGENTS, cacheFile, fingerprint, outlineOf, readReleaseCache, type DocKind } from '@steno/core';
 
 const BIN = fileURLToPath(new URL('../bin/steno.js', import.meta.url));
 
 function project() {
   const dir = mkdtempSync(join(tmpdir(), 'steno-cli-'));
   const steno = (...args: string[]) => {
-    const r = spawnSync(process.execPath, [BIN, ...args], { cwd: dir, encoding: 'utf8' });
+    // The check stays off here: without it a local run, where CI is unset, would ask the real registry and write to the developer's own cache.
+    const r = spawnSync(process.execPath, [BIN, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, STENO_NO_UPDATE_CHECK: '1' } });
     return { code: r.status, out: r.stdout, err: r.stderr };
   };
   return { dir, steno };
@@ -42,6 +44,14 @@ describe('steno CLI', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
+  it('lint --help carries the EARS forms', () => {
+    const r = project().steno('lint', '--help');
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/^EARS forms$/m);
+    expect(r.out).toContain('IF <condition>, THEN THE <Term> SHALL ...');
+    expect(r.out).not.toMatch(/\.claude|\.agents|steno-/);
+  });
+
   it('the ui.md form in scaffold --help passes the steering check', () => {
     const { dir, steno } = project();
     const help = steno('scaffold', '--help').out;
@@ -54,6 +64,162 @@ describe('steno CLI', () => {
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/^0 errors/m);
   });
+
+  it('status and next print update notices on stderr before their output, and ctx and lint print none', () => {
+    const { dir, steno } = project();
+    steno('init'); steno('quick', 'q');
+    writeFileSync(join(dir, '.steno', 'specs', 'q', 'tasks.md'), '# Tasks\n\n- [ ] 1. Build\n');
+    expect(steno('status').err).toBe('');
+    const stamp = join(dir, '.agents', 'skills', '.steno-stamp');
+    writeFileSync(stamp, JSON.stringify({ ...JSON.parse(readFileSync(stamp, 'utf8')), version: '99.0.0' }));
+    const line = "steno: your steno is older than this project's skills: npm install -g steno-spec\n";
+    for (const cmd of ['status', 'next']) {
+      const r = steno(cmd);
+      expect(r.code).toBe(0);
+      expect(r.err).toBe(line);
+    }
+    expect(steno('ctx', 'T1').err).toBe('');
+    expect(steno('lint').err).toBe('');
+    // A command that then fails still shows the notice first.
+    const missing = steno('status', 'nope');
+    expect(missing.code).toBe(1);
+    expect(missing.err.startsWith(line)).toBe(true);
+  });
+
+  it('status and next --json carry updates only when there is a finding, and nothing on stderr', () => {
+    const { dir, steno } = project();
+    steno('init'); steno('quick', 'q');
+    writeFileSync(join(dir, '.steno', 'specs', 'q', 'tasks.md'), '# Tasks\n\n- [ ] 1. Build\n');
+    expect(JSON.parse(steno('status', '--json').out)).not.toHaveProperty('updates');
+    expect(JSON.parse(steno('next', '--json').out)).not.toHaveProperty('updates');
+    const stamp = join(dir, '.agents', 'skills', '.steno-stamp');
+    writeFileSync(stamp, JSON.stringify({ ...JSON.parse(readFileSync(stamp, 'utf8')), version: '99.0.0' }));
+    const finding = { kind: 'cli-older-than-skills', command: 'npm install -g steno-spec', latest: '99.0.0' };
+    for (const cmd of ['status', 'next']) {
+      const r = steno(cmd, '--json');
+      expect(r.err).toBe('');
+      const { updates } = JSON.parse(r.out) as { updates: unknown[] };
+      expect(updates).toHaveLength(1);
+      expect(updates[0]).toMatchObject(finding);
+    }
+    expect(JSON.parse(steno('next', '--json').out)).toMatchObject({ id: 'T1', title: 'Build' });
+    writeFileSync(join(dir, '.steno', 'specs', 'q', 'tasks.md'), '# Tasks\n\n- [x] 1. Build\n');
+    const done = steno('next', '--json');
+    expect(JSON.parse(done.out)).toBeNull();
+    expect(done.err).toBe('');
+  });
+
+  it('update refuses outside a set-up project and changes nothing', () => {
+    const { dir, steno } = project();
+    const r = steno('update', '--json');
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.out)).toMatchObject({ code: 'not-set-up' });
+    expect(JSON.parse(r.out).message).toMatch(/run steno init/);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('update refuses skills from a newer steno unless forced', () => {
+    const { dir, steno } = project();
+    steno('init');
+    const stamp = join(dir, '.agents', 'skills', '.steno-stamp');
+    writeFileSync(stamp, JSON.stringify({ ...JSON.parse(readFileSync(stamp, 'utf8')), version: '99.0.0' }));
+    const r = steno('update', '--json');
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.out)).toMatchObject({ code: 'failed', reason: 'cli-older', findings: [] });
+    expect(JSON.parse(r.out).message).toMatch(/npm install -g steno-spec/);
+    expect(JSON.parse(readFileSync(stamp, 'utf8')).version).toBe('99.0.0');
+    expect(steno('update', '--force').code).toBe(0);
+    expect(JSON.parse(readFileSync(stamp, 'utf8')).version).not.toBe('99.0.0');
+  });
+
+  it('update refuses edited skills with one finding each, and --force overwrites them', () => {
+    const { dir, steno } = project();
+    steno('init');
+    const skill = join(dir, '.agents', 'skills', 'steno-run', 'SKILL.md');
+    const shipped = readFileSync(skill, 'utf8');
+    writeFileSync(skill, shipped + '\nmy own note\n');
+    const r = steno('update', '--json');
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.out)).toMatchObject({ code: 'failed', reason: 'edited-skills', findings: [{ file: '.agents/skills/steno-run', rule: 'skills/edited' }] });
+    expect(readFileSync(skill, 'utf8')).toContain('my own note');
+    const forced = steno('update', '--force', '--json');
+    expect(forced.code).toBe(0);
+    expect(JSON.parse(forced.out)).toEqual({ protocolVersion: 1, updated: ['steno-run'], updates: [] });
+    expect(readFileSync(skill, 'utf8')).toBe(shipped);
+  });
+
+  it('update --check reports and writes nothing; update on a current project says it is up to date', () => {
+    const { dir, steno } = project();
+    steno('init');
+    const stamp = join(dir, '.agents', 'skills', '.steno-stamp');
+    const before = JSON.parse(readFileSync(stamp, 'utf8')) as { skills: Record<string, string> };
+    // As an older steno would have left it: a different steno-run, stamped as installed.
+    const run = join(dir, '.agents', 'skills', 'steno-run');
+    writeFileSync(join(run, 'SKILL.md'), 'an older steno-run\n');
+    const old = JSON.stringify({ version: '0.0.1', skills: { ...before.skills, 'steno-run': fingerprint(run) } });
+    writeFileSync(stamp, old);
+    const check = steno('update', '--check', '--json');
+    expect(check.code).toBe(0);
+    const res = JSON.parse(check.out) as { updated: string[]; updates: { kind: string }[] };
+    expect(res.updated).toEqual([]);
+    expect(res.updates.map(u => u.kind)).toContain('skills-outdated');
+    expect(readFileSync(stamp, 'utf8')).toBe(old);
+    expect(readFileSync(join(run, 'SKILL.md'), 'utf8')).toBe('an older steno-run\n');
+    const text = steno('update', '--check');
+    expect(text.err).toMatch(/^steno: steno skills are out of date \(.*\): steno update$/m);
+
+    const u = steno('update', '--json');
+    expect(u.code).toBe(0);
+    expect(JSON.parse(u.out)).toEqual({ protocolVersion: 1, updated: ['steno-run'], updates: [] });
+    expect(readFileSync(join(run, 'SKILL.md'), 'utf8')).not.toBe('an older steno-run\n');
+    const again = steno('update');
+    expect(again.out).toBe('skills are up to date\n');
+    expect(again.err).toBe('');
+    expect(JSON.parse(steno('update', '--json').out)).toEqual({ protocolVersion: 1, updated: [], upToDate: true, updates: [] });
+  });
+
+  // The one test with the release check left on: the registry is a local server and the cache lives in the temp folder.
+  it('status starts the release check in the background, and a later status names the newer release', async () => {
+    const { dir, steno } = project();
+    steno('init'); steno('quick', 'q');
+    const seen: { method?: string; url?: string; headers: IncomingHttpHeaders }[] = [];
+    let replied = false;
+    const server = createServer((req, res) => {
+      seen.push({ method: req.method, url: req.url, headers: req.headers });
+      setTimeout(() => { replied = true; res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ 'dist-tags': { latest: '99.0.0' } })); }, 3000);
+    });
+    await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+    try {
+      const { port } = server.address() as { port: number };
+      const { STENO_NO_UPDATE_CHECK: _, npm_config_registry: __, CI: ___, ...rest } = process.env;
+      const env = { ...rest, HOME: dir, USERPROFILE: dir, XDG_CACHE_HOME: join(dir, 'cache'), LOCALAPPDATA: join(dir, 'local'), NPM_CONFIG_REGISTRY: `http://127.0.0.1:${port}/` };
+      const file = cacheFile(env, process.platform, dir);
+      const run = () => new Promise<{ code: number | null; err: string; repliedBefore: boolean }>(resolve => {
+        const p = spawn(process.execPath, [BIN, 'status'], { cwd: dir, env });
+        let err = '';
+        p.stderr.on('data', d => { err += d; });
+        p.on('close', code => resolve({ code, err, repliedBefore: replied }));
+      });
+
+      const first = await run();
+      expect(first.code).toBe(0);
+      expect(first.repliedBefore).toBe(false);
+      expect(first.err).toBe('');
+      for (let i = 0; i < 100 && !readReleaseCache(file).latest; i++) await new Promise(r => setTimeout(r, 100));
+      expect(readReleaseCache(file).latest).toBe('99.0.0');
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({ method: 'GET', url: '/steno-spec' });
+      expect(seen[0].headers.authorization).toBeUndefined();
+      expect(seen[0].headers.accept).toBe('application/vnd.npm.install-v1+json');
+
+      const second = await run();
+      expect(second.err).toMatch(/^steno: steno 99\.0\.0 is out \(you have .+\): npm install -g steno-spec$/m);
+      expect(seen).toHaveLength(1);
+    } finally {
+      server.closeAllConnections();
+      await new Promise(r => server.close(r));
+    }
+  }, 20000);
 
   it('init sets up .steno, the canonical skills and per-agent skills', () => {
     const { dir, steno } = project();

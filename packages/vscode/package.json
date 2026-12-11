@@ -588,6 +588,7 @@
   },
   "devDependencies": {
     "@steno/core": "workspace:*",
+    "@steno/host": "workspace:*",
     "@types/vscode": "1.125.0",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",

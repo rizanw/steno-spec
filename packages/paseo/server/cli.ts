@@ -1,4 +1,4 @@
-// New Spec, Set Up and the agent list through the bundled CLI, with core's reading of the CLI's answer. This file
+// New Spec, Set Up, the agent list and the skills check and refresh through the bundled CLI, with core's reading of the CLI's answer. This file
 // only fits core's answers to the panel's RPC shapes and sends the CLI's standard error to the plugin log.
 import { existsSync } from 'node:fs';
 import * as core from './vendor/host.mjs';
@@ -38,4 +38,22 @@ export async function listAgents(directory: string, run: RunCli = runBundled, lo
 export async function setUp(directory: string, agents: string[], run: RunCli = runBundled, exists: (p: string) => boolean = existsSync, log: Log = pluginLog): Promise<RpcOutcome> {
   const r = await core.setUp(run, directory, agents, exists);
   return r.ok ? { ok: true } : refused(r, log);
+}
+
+/** What is out of date in the directory's skills. A check that fails is logged and finds nothing, so the panel shows no notice. */
+export async function checkSkills(directory: string, run: RunCli = runBundled, log: Log = pluginLog): Promise<core.UpdateFinding[]> {
+  const r = await core.checkSkills(run, directory);
+  if (r.ok) return r.value.updates;
+  log(`steno: checking the skills failed: ${r.error.message}${r.log ? `\n${r.log}` : ''}`);
+  return [];
+}
+
+export type Refreshed = { ok: true; updated: string[]; upToDate?: true } | { ok: false; error: core.StructuredError };
+
+/** Reinstall the directory's skills. Edited skills or skills from a newer steno come back as a refusal to show. */
+export async function refreshSkills(directory: string, run: RunCli = runBundled, log: Log = pluginLog): Promise<Refreshed> {
+  const r = await core.refreshSkills(run, directory);
+  if (r.ok) return { ok: true, ...r.value };
+  if (r.log) log(`steno: ${r.error.message}\n${r.log}`);
+  return { ok: false, error: r.error };
 }

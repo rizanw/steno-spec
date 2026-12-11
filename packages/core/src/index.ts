@@ -25,3 +25,6 @@ export * from './change.js';
 export * from './diagnostics.js';
 export * from './outline.js';
 export * from './tree.js';
+export * from './skills.js';
+export * from './release.js';
+export * from './updates.js';

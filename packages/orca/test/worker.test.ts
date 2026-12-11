@@ -128,6 +128,58 @@ const noCli = async () => { throw new Error('the CLI should not run here'); };
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 20));
 
+/** The agents' `steno` as matching, so no PATH check runs in these tests. */
+const UNCHECKED_STENO = { found: true, matches: true, bundled: '0.0.0' };
+
+describe('the skills of the focused worktree', () => {
+  const outdated = { kind: 'skills-outdated', message: 'm', command: 'steno update', skills: ['steno-run'] };
+  /** A CLI that reports `updates` to a check, and answers a refresh with `refreshed`, recording every run. */
+  function skillsCli(updates: object[][], refreshed: { code: number; json: object }) {
+    const runs: string[][] = [];
+    const run = async (args: string[]) => {
+      runs.push(args);
+      if (args.includes('--check')) return { code: 0, stdout: JSON.stringify({ updated: [], updates: updates.shift() ?? [] }), stderr: '' };
+      return { code: refreshed.code, stdout: JSON.stringify(refreshed.json), stderr: '' };
+    };
+    return { run, runs };
+  }
+
+  it('checks them on focus, posts what is out of date, and checks again after Refresh skills', async () => {
+    const { orca, posts, calls } = liveOrca('w1');
+    const cli = skillsCli([[outdated], []], { code: 0, json: { updated: ['steno-run'], updates: [] } });
+    const live = liveHandlers(orca, fakePool().pool, cli.run, async () => UNCHECKED_STENO);
+    await vi.waitFor(() => expect(posts.at(-1)?.snapshot.updates).toEqual([outdated]));
+    expect(await dispatch(live.handlers, { type: 'steno.act', key: '', action: 'refreshSkills' })).toEqual({ done: true });
+    expect(cli.runs.map(r => r.slice(3))).toEqual([['update', '--check'], ['update'], ['update', '--check']]);
+    expect(calls).toContainEqual({ method: 'notifications.show', params: { title: 'steno skills', body: 'Updated the steno skills: steno-run.' } });
+    await vi.waitFor(() => expect(posts.at(-1)?.snapshot.updates).toEqual([]));
+    live.dispose();
+  });
+
+  it('names edited skills and the command that overwrites them when a refresh is refused', async () => {
+    const { orca } = liveOrca('w1');
+    const refusal = {
+      protocolVersion: 1, code: 'failed', message: 'skills edited', reason: 'edited-skills',
+      findings: [{ file: '.agents/skills/steno-run', line: 1, severity: 'error', rule: 'skills/edited', message: 'edited' }],
+    };
+    const live = liveHandlers(orca, fakePool().pool, skillsCli([], { code: 1, json: refusal }).run, async () => UNCHECKED_STENO);
+    await settle();
+    expect(await dispatch(live.handlers, { type: 'steno.act', key: '', action: 'refreshSkills' }))
+      .toEqual({ nothing: 'These steno skills were edited since steno installed them: steno-run. Run `steno update --force` to overwrite them.' });
+    live.dispose();
+  });
+
+  it('does not check a worktree that is not set up', async () => {
+    const { orca } = liveOrca('w1');
+    const cli = skillsCli([[outdated]], { code: 0, json: {} });
+    const live = liveHandlers(orca, fakePool({ tree: { protocolVersion: 1, specs: [], steering: [], notSetUp: true } as never }).pool, cli.run, async () => UNCHECKED_STENO);
+    await settle();
+    expect(cli.runs).toEqual([]);
+    expect((await dispatch(live.handlers, { type: 'steno.panel' })).updates).toEqual([]);
+    live.dispose();
+  });
+});
+
 describe('the live worker', () => {
   it('posts the focused worktree and answers the panel with its snapshot', async () => {
     const { orca, posts } = liveOrca('w1');
@@ -180,7 +232,8 @@ describe('the live worker', () => {
 
   it('asks for the New Spec form first and runs the CLI only once it is submitted', async () => {
     const runs: string[][] = [];
-    const run = async (args: string[]) => { runs.push(args); return { code: 0, stdout: JSON.stringify({ protocolVersion: 1, spec: 'b', phase: 'requirements', created: [] }), stderr: '' }; };
+    // the skills check on focus runs the CLI too; only the runs this action makes are counted
+    const run = async (args: string[]) => { if (!args.includes('update')) runs.push(args); return { code: 0, stdout: JSON.stringify({ protocolVersion: 1, spec: 'b', phase: 'requirements', created: [] }), stderr: '' }; };
     const { orca } = liveOrca('w1');
     const live = liveHandlers(orca, fakePool().pool, run);
     await settle();
@@ -195,6 +248,7 @@ describe('the live worker', () => {
     const folder = mkdtempSync(join(tmpdir(), 'steno-orca-worker-'));
     const runs: string[][] = [];
     const run = async (args: string[]) => {
+      if (args.includes('update')) return { code: 0, stdout: JSON.stringify({ updated: [], updates: [] }), stderr: '' };
       runs.push(args);
       const out = args.includes('--list-agents') ? { agents: [{ key: 'claude', label: 'Claude Code' }] } : { root: folder, skills: ['steno-run'], agents: { claude: '.claude/skills' } };
       return { code: 0, stdout: JSON.stringify(out), stderr: '' };

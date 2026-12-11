@@ -66,12 +66,13 @@ export function programsDir(source: ProgramSource): string {
 
 /**
  * Start one of the programs, never through a shell. Inside an Electron app `process.execPath` is Electron itself,
- * which runs a script as plain Node only with ELECTRON_RUN_AS_NODE set; a real Node ignores the variable.
+ * which runs a script as plain Node only with ELECTRON_RUN_AS_NODE set; a real Node ignores the variable. The CLI's
+ * release check stays off: a host promises to make no network request, and the plugin shows updates itself.
  */
 export function runProgram(source: ProgramSource, program: string, args: string[], options: SpawnOptions): ChildProcess {
   const { env, ...rest } = options;
   const script = join(programsDir(source), program);
-  return spawn(process.execPath, [script, ...args], { ...rest, shell: false, env: { ...(env ?? process.env), ELECTRON_RUN_AS_NODE: '1' } });
+  return spawn(process.execPath, [script, ...args], { ...rest, shell: false, env: { ...(env ?? process.env), ELECTRON_RUN_AS_NODE: '1', STENO_NO_UPDATE_CHECK: '1' } });
 }
 
 /**

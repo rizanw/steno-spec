@@ -2,7 +2,8 @@
 // so these cases mirror packages/paseo/test/client.test.ts.
 import { describe, expect, it } from 'vitest';
 import type { PanelRow } from '@steno/core/host';
-import { ACTION_ICONS, actionLabel, needsMore, newSpecAnswers, newSpecStart, setUpAnswers, problemCounts, ROW_ICONS, refusalProblems, reopenTarget, rowButtons, rowPress, pickEntries, agentLine, sendsForm, START_EXPANDED, toggled, visibleRows } from '../src/panel/rows.js';
+import { ACTION_ICONS, actionLabel, needsMore, newSpecAnswers, newSpecStart, setUpAnswers, problemCounts, ROW_ICONS, refusalProblems, reopenTarget, rowButtons, rowPress, pickEntries, agentLine, sendsForm, skillsWarnings, START_EXPANDED, toggled, visibleRows } from '../src/panel/rows.js';
+import type { Snapshot } from '../src/shared/messages.js';
 
 const row = (key: string, parent?: string, extra: Partial<PanelRow> = {}): PanelRow =>
   ({ key, parent, depth: 0, kind: 'task', label: key, actions: [], ...extra });
@@ -182,5 +183,22 @@ describe('the forms', () => {
     for (const field of [{ tagName: 'TEXTAREA' }, { tagName: 'SELECT' }, { tagName: 'BUTTON' }, { tagName: 'INPUT', type: 'radio' }, { tagName: 'INPUT', type: 'checkbox' }]) {
       expect(sendsForm('Enter', field)).toBe(false);
     }
+  });
+});
+
+describe('the warnings about the skills', () => {
+  const snapshot = (updates: Snapshot['updates']): Snapshot => ({
+    specRows: [], steeringRows: [], server: 'running', agentSteno: { found: true, matches: true, bundled: '0.2.0' }, updates,
+  });
+
+  it('shows nothing before the skills were checked or when they are current', () => {
+    expect(skillsWarnings(snapshot([]))).toEqual([]);
+  });
+
+  it('offers Refresh skills for out-of-date skills, and sends a newer project to Orca plugins', () => {
+    expect(skillsWarnings(snapshot([{ kind: 'agent-folder-differs', message: 'm', command: 'steno update', folder: '.claude/skills', skills: ['steno-run'] }])))
+      .toEqual([{ text: 'steno skills in this project are out of date (steno-run).', refresh: true }]);
+    const [newer] = skillsWarnings(snapshot([{ kind: 'cli-older-than-skills', message: 'm', command: 'c' }]));
+    expect(newer).toEqual({ text: expect.stringContaining('Update the steno plugin from Orca plugins'), refresh: false });
   });
 });

@@ -4,9 +4,13 @@
 // not apply to it is never on screen to be pressed.
 import type { Diagnostic, StructuredError } from '@steno/core';
 import type { PanelAction, PanelRow, RowIcon } from '@steno/core/host';
-import { atLeast, type ReopenTarget } from '@steno/core/host/ui';
-import type { AgentSteno } from '@steno/host';
-import type { RunningAgent } from '../shared/messages.js';
+import { agentStenoWarning as warningFor, skillsNotices, type AgentSteno, type ReopenTarget, type SkillsNotice } from '@steno/core/host/ui';
+import type { RunningAgent, Snapshot } from '../shared/messages.js';
+
+export { installCommand } from '@steno/core/host/ui';
+
+/** What the warning bar says about the agents' `steno`, or nothing when it matches. */
+export const agentStenoWarning = (agentSteno: AgentSteno): string | undefined => warningFor(agentSteno, 'orca');
 
 /** Each action's name, the same names the Paseo panel uses. */
 const ACTION_LABELS: Record<PanelAction, string> = {
@@ -180,18 +184,5 @@ export const sendsForm = (key: string, field: { tagName: string; type?: string }
 /** The panel's Agent line: the agent hand-offs go to without asking, or that each hand-off asks. */
 export const agentLine = (defaultAgent: string | undefined): string => (defaultAgent ? `Agent: ${defaultAgent}` : 'Agent: asks each time');
 
-/** The command that installs a `steno` the agents can run, pinned to the version the plugin bundles. */
-export const installCommand = (version: string): string => `npm install -g steno-spec@${version}`;
-
-/** What the warning bar says about the agents' `steno`, the Paseo panel's words; nothing when it matches. */
-export function agentStenoWarning(agentSteno: AgentSteno): string | undefined {
-  const { found, protocol, version, matches, bundled } = agentSteno;
-  if (matches) return undefined;
-  const install = installCommand(bundled);
-  if (!found) return `Your coding agents have no steno command. This plugin bundles ${bundled}. Install it: ${install}`;
-  if (version !== undefined && !atLeast(version, bundled)) {
-    return `The steno your coding agents run is ${version}, older than this plugin's ${bundled}. Install the current one: ${install}`;
-  }
-  const speaks = protocol === undefined ? 'an unknown protocol' : `protocol ${protocol}`;
-  return `The steno your coding agents run${version === undefined ? '' : `, ${version},`} speaks ${speaks}, not this plugin's ${bundled}. Install the current one: ${install}`;
-}
+/** The warning bars about the worktree's skills, in core's words with Orca's store; one may offer Refresh skills. */
+export const skillsWarnings = (snapshot: Snapshot): SkillsNotice[] => skillsNotices(snapshot.updates, 'orca');

@@ -4,7 +4,7 @@ import installationDoc from '../../../docs/installation.md?raw';
 import setupDoc from '../../../docs/setup.md?raw';
 import agentsDoc from '../../../docs/agents.md?raw';
 import cliPackage from '../../../packages/cli/package.json?raw';
-import { checkInstallPackage, initCommand, installCommand, installedPackage, packageFacts, supportedAgents } from './facts.js';
+import { checkInstallPackage, initCommand, installCommand, installedPackage, FEATURED_AGENTS, featuredAgents, packageFacts, supportedAgents } from './facts.js';
 import { SIDEBAR_ORDER, docUrl } from './sidebar.js';
 import { readSource } from './source.js';
 
@@ -12,7 +12,7 @@ export const pkg = packageFacts(cliPackage);
 export const install = installCommand(installationDoc);
 checkInstallPackage(install, pkg);
 export const init = initCommand(setupDoc);
-export const agents = supportedAgents(agentsDoc);
+export const agents = featuredAgents(supportedAgents(agentsDoc), FEATURED_AGENTS);
 /** The package as the install command names it, which the check above holds equal to package.json. */
 export const npmPackage = installedPackage(install);
 

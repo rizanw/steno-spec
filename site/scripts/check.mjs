@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { checkSite } from '../src/lib/check.ts';
-import { initCommand, installCommand, packageFacts, supportedAgents } from '../src/lib/facts.ts';
+import { FEATURED_AGENTS, featuredAgents, initCommand, installCommand, packageFacts, supportedAgents } from '../src/lib/facts.ts';
 import { readFaq } from '../src/lib/faq.ts';
 import { SIDEBAR_ORDER, docUrl } from '../src/lib/sidebar.ts';
 import { readSource } from '../src/lib/source.ts';
@@ -24,9 +24,10 @@ try {
     const file = `docs/${name}.md`;
     return { file, url: docUrl(name), title: readSource(read(file), file).title };
   });
+  const agents = featuredAgents(supportedAgents(read('docs/agents.md')), FEATURED_AGENTS);
   const expect = {
     sidebar, install: installCommand(read('docs/installation.md')), init: initCommand(read('docs/setup.md')), packageName: pkg.name, repo: pkg.repo,
-    agents: supportedAgents(read('docs/agents.md')), stages: STAGES, faqQuestions: readFaq(read('docs/faq.md')).map(f => f.question),
+    agents: agents.shown, moreAgents: agents.more, stages: STAGES, faqQuestions: readFaq(read('docs/faq.md')).map(f => f.question),
   };
   // One address per line, added at launch and only ever appended to; blank lines and `#` notes are skipped.
   const launch = read('site/launch-urls.txt').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));

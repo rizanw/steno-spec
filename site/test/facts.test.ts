@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkInstallPackage, initCommand, installCommand, installedPackage, packageFacts, supportedAgents } from '../src/lib/facts.js';
+import { checkInstallPackage, initCommand, installCommand, installedPackage, featuredAgents, packageFacts, supportedAgents } from '../src/lib/facts.js';
 
 const repo = join(import.meta.dirname, '..', '..');
 const read = (path: string) => readFileSync(join(repo, path), 'utf8');
@@ -39,6 +39,19 @@ describe('supportedAgents', () => {
     expect(() => supportedAgents('# Agents\n\n| Key | Agent |\n|---|---|\n| a | A |')).toThrow('docs/agents.md');
     expect(() => supportedAgents('# Agents\n\n## Supported agents\n\nNone yet.\n\n## Next\n\n| Agent |\n|---|\n| A |')).toThrow('docs/agents.md');
     expect(() => supportedAgents('## Supported agents\n\n| Key | Name |\n|---|---|\n| a | A |')).toThrow('docs/agents.md');
+  });
+});
+
+describe('featuredAgents', () => {
+  const all = ['Amp', 'Claude Code', 'Cursor', 'Warp'];
+
+  it('shows the featured agents in their own order and counts the rest', () => {
+    expect(featuredAgents(all, ['Cursor', 'Claude Code'])).toEqual({ shown: ['Cursor', 'Claude Code'], more: 2 });
+    expect(featuredAgents(all, all)).toEqual({ shown: all, more: 0 });
+  });
+
+  it('fails naming the agents doc and the agent when a featured one is no longer in the table', () => {
+    expect(() => featuredAgents(all, ['Cursor', 'Roo Code'])).toThrow('docs/agents.md: the landing page features Roo Code');
   });
 });
 

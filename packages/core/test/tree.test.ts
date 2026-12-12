@@ -97,6 +97,20 @@ describe('buildTree', () => {
     const tree = buildTree(loadProject(mkdtempSync(join(tmpdir(), 'steno-tree-'))));
     expect(tree).toEqual({ protocolVersion: PROTOCOL_VERSION, notSetUp: true, specs: [], steering: [] });
   });
+
+  it('carries the recorded agents in file order, unknown keys included, and [] when none are recorded', () => {
+    const listed = buildTree(loadProject(project({ '.steno/config.yaml': 'agents: [cursor, no-such-agent, claude]\n' })));
+    expect(listed.agents).toEqual(['cursor', 'no-such-agent', 'claude']);
+    expect(buildTree(loadProject(project({ '.steno/config.yaml': 'specsDir: .steno/specs\n' }))).agents).toEqual([]);
+    expect(buildTree(loadProject(project({}))).agents).toEqual([]);
+  });
+
+  it('carries no agents for a project that is not set up or whose config cannot be read', () => {
+    expect(buildTree(loadProject(mkdtempSync(join(tmpdir(), 'steno-tree-'))))).not.toHaveProperty('agents');
+    const broken = buildTree(loadProject(project({ '.steno/config.yaml': 'agents: [claude\n' })));
+    expect(broken.notSetUp).toBe(true);
+    expect(broken).not.toHaveProperty('agents');
+  });
 });
 
 describe('task counts add up', () => {

@@ -67,6 +67,7 @@ The result of `initialize`. Only the steno fields are part of the contract.
 | `steering` | `TreeSteering[]` | One entry per steering file. |
 | `specsDir?` | `string` | The specs folder in use, relative to the root with `/` separators, such as `.steno/specs`. Absent when `notSetUp` is set. A spec's documents are at `<specsDir>/<name>/<document>`. |
 | `steeringDir?` | `string` | The steering folder in use, relative to the root with `/` separators. Absent when `notSetUp` is set. |
+| `agents?` | `string[]` | The agent keys `.steno/config.yaml` lists under `agents:`, as written and in the file's order, unknown keys included; `[]` when it lists none. Absent when `notSetUp` is set. |
 
 The server builds the tree from saved files only. `steno list --json` returns the same tree for the same files, with one difference: for a spec folder that has no `spec.yaml` yet, `steno list` writes one and shows today's date for each approval, where the server shows `null`.
 

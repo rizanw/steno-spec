@@ -42,10 +42,10 @@ function FormShell({ title, body, submit, answers, onSubmit, onCancel, children 
   );
 }
 
-export interface NewSpecFormProps { agents: string[]; onSubmit(answers: Answers): void; onCancel(): void }
+export interface NewSpecFormProps { agents: string[]; hint?: string; onSubmit(answers: Answers): void; onCancel(): void }
 
 /** The kind, name, optional title, who writes the first document (and which agent) and an optional description. */
-export function NewSpecForm({ agents, onSubmit, onCancel }: NewSpecFormProps) {
+export function NewSpecForm({ agents, hint, onSubmit, onCancel }: NewSpecFormProps) {
   const [fields, setFields] = useState<NewSpecFields>(() => newSpecStart(agents));
   const set = <K extends keyof NewSpecFields>(key: K, value: NewSpecFields[K]) => setFields(current => ({ ...current, [key]: value }));
   const text = (key: 'name' | 'title' | 'description', label: string, placeholder: string, autoFocus = false) => (
@@ -72,6 +72,7 @@ export function NewSpecForm({ agents, onSubmit, onCancel }: NewSpecFormProps) {
         <label class="choice">
           <input type="radio" name="writer" checked={fields.writer === 'agent'} disabled={!agents.length} onChange={() => set('writer', 'agent')} />A coding agent
         </label>
+        {!agents.length && hint ? <p class="form-body">{hint}</p> : null}
       </fieldset>
       {fields.writer === 'agent' ? (
         <label class="field">

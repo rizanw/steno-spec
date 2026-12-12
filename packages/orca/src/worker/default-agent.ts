@@ -2,6 +2,7 @@
 // The first pick in a worktree saves it; the panel's Agent line changes it. Every worktree is kept under one key of
 // the plugin's private store, so worktree paths never become store keys, whose length and characters Orca limits.
 import type { OrcaWorkerApi } from 'orca/worker';
+import { keepSaved, offeredKeys } from '@steno/core/host';
 import type { RunningAgent } from '../shared/messages.js';
 import { launchable } from './agents.js';
 
@@ -20,12 +21,14 @@ async function readAll(orca: Orca): Promise<Saved> {
 }
 
 /**
- * The agent saved for `folder`, by its steno key. One Orca can no longer start reads as none, so the hand-off asks
- * again instead of failing; so does a store Orca will not read.
+ * The agent saved for `folder`, by its steno key. One Orca can no longer start, or one `recorded` (the agents the
+ * project's config lists) leaves out, reads as none, so the hand-off asks again instead of failing; so does a store
+ * Orca will not read.
  */
-export async function savedAgent(orca: Orca, folder: string): Promise<string | undefined> {
+export async function savedAgent(orca: Orca, folder: string, recorded?: string[]): Promise<string | undefined> {
   const agent = (await readAll(orca).catch((): Saved => ({})))[folder];
-  return agent !== undefined && launchable().includes(agent) ? agent : undefined;
+  const startable = launchable();
+  return keepSaved(agent !== undefined && startable.includes(agent) ? agent : undefined, offeredKeys(recorded, startable));
 }
 
 /** Save `agent` for `folder`, keeping every other worktree's. */

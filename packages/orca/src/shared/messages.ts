@@ -28,12 +28,12 @@ export const REQUEST_TYPES = ['steno.panel', 'steno.act', 'steno.submit', 'steno
 
 /**
  * What an action or a submitted form led to: it ran, it needs a form answered first (`choices` lists the agents for
- * `agentPick` and `setUp`, and `running` the agents an `agentPick` can type into), steno refused it, or there was
- * nothing to do and the text says why.
+ * `agentPick` and `setUp`, `running` the agents an `agentPick` can type into, and `hint` why a form offers no agent),
+ * steno refused it, or there was nothing to do and the text says why.
  */
 export type ActResult =
   | { done: true }
-  | { form: Form; key?: string; choices?: string[]; running?: RunningAgent[] }
+  | { form: Form; key?: string; choices?: string[]; running?: RunningAgent[]; hint?: string }
   | { refusal: StructuredError }
   | { nothing: string };
 

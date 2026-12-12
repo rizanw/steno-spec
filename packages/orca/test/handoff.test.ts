@@ -180,6 +180,12 @@ describe('hand-off', () => {
     expect(launchable()).not.toContain('amp');
   });
 
+  it('offers only the recorded agents Orca can start, in steno order, and all of them while the list is not known', () => {
+    expect(launchable(['gemini', 'no-such-agent', 'claude'])).toEqual(['claude', 'gemini']);
+    expect(launchable([])).toEqual([]);
+    expect(launchable(undefined)).toEqual(launchable());
+  });
+
   it('starts nothing for an agent Orca cannot start', async () => {
     const { orca, calls } = fakeOrca();
     expect(await launch(orca, 'ws1', { kind: 'steer' }, 'no-such-agent', quick)).toHaveProperty('nothing');

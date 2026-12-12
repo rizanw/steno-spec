@@ -34,6 +34,14 @@ describe('default agent', () => {
     expect(store.get('defaultAgents')).toEqual({ '/w/a': 'gemini', '/w/b': 'codex' });
   });
 
+  it('reads an agent the project no longer records as none, and keeps it while the list is not known', async () => {
+    const { orca } = fakeStore({ defaultAgents: { '/w/a': 'claude' } });
+    expect(await savedAgent(orca, '/w/a', ['claude', 'codex'])).toBe('claude');
+    expect(await savedAgent(orca, '/w/a', ['codex'])).toBeUndefined();
+    expect(await savedAgent(orca, '/w/a', [])).toBeUndefined();
+    expect(await savedAgent(orca, '/w/a', undefined)).toBe('claude');
+  });
+
   it('reads an agent Orca can no longer start, a broken store or a store it will not read as none', async () => {
     expect(await savedAgent(fakeStore({ defaultAgents: { '/w/a': 'no-such-agent' } }).orca, '/w/a')).toBeUndefined();
     expect(await savedAgent(fakeStore({ defaultAgents: ['claude'] }).orca, '/w/a')).toBeUndefined();

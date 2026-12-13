@@ -33,7 +33,7 @@ What you get:
 AGENTS.md            a short block telling any agent how to read specs cheaply
 ```
 
-Use `--copy` instead of symlinks if your tooling or OS does not follow them, and `--no-agents-md` to leave `AGENTS.md` alone. Re-running `init` is safe: it refreshes the skills and keeps your config.
+Use `--copy` instead of symlinks if your tooling or OS does not follow them, and `--no-agents-md` to leave `AGENTS.md` alone. Re-running `init` keeps your config and adds any agents you name. It won't overwrite a skill you edited unless you add `--force`. After you upgrade the CLI, run [`steno update`](cli.md#steno-update) to bring the skills up to date.
 
 Commit `.steno/`, `.agents/` and the agent skill folders so your team gets the same skills.
 
@@ -43,7 +43,7 @@ Commit `.steno/`, `.agents/` and the agent skill folders so your team gets the s
 > generate steering
 ```
 
-The `steno-steer` skill runs `steno steer scan`, which fingerprints the repo at zero tokens and suggests files: `product.md`, `tech.md`, `structure.md`, and topic files the repo shows evidence for, such as `database.md` when it finds an ORM or a migrations folder. The agent fills each file with facts from the few files the scan names, then runs `steno steer lint`. From then on every spec and task packet starts from those facts. Skip this on a toy project; `steno new` reminds you.
+The `steno-steer` skill runs `steno steer scan`, which fingerprints the repo at zero tokens and suggests files: `product.md`, `tech.md`, `structure.md`, and topic files the repo shows evidence for, such as `database.md` when it finds an ORM or a migrations folder. The agent fills each file with facts from the few files the scan names, then runs `steno steer lint`. From then on every spec and task packet starts from those facts. You can skip this on a toy project. `steno new` will remind you.
 
 ## Next
 

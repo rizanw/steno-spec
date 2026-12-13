@@ -20,7 +20,7 @@ This document describes every JSON shape that the steno language server (`steno 
 | The language server handshake (`initialize`) | [Handshake](#handshake) |
 | `steno/specTree` request, `steno list --json` | [SpecTree](#spectree) |
 | `steno/taskPacket` request, `steno ctx <task> --json` | [TaskPacket](#taskpacket) |
-| `steno/taskDone`, `steno/taskReopen`, `steno/approve` and `steno/specReopen` requests; `steno done`, `steno approve`, `steno reopen`, `steno new`, `steno quick` and `steno import` with `--json` | [ChangeResult](#changeresult) |
+| `steno/taskDone`, `steno/taskReopen`, `steno/approve` and `steno/specReopen` requests, and `steno done`, `steno approve`, `steno reopen`, `steno new`, `steno quick` and `steno import` with `--json` | [ChangeResult](#changeresult) |
 | `steno lint --json`, `steno steer lint --json` | [DiagnosticList](#diagnosticlist) |
 | `steno show requirements\|design\|tasks --json` | [Outline](#outline) |
 | `steno update --json` | [UpdateResult](#updateresult) |
@@ -39,11 +39,11 @@ The server also sends the `steno/treeChanged` notification when a spec or steeri
 | Method | Params | Result |
 |---|---|---|
 | `steno/specTree` | `{}` | SpecTree |
-| `steno/taskPacket` | `{ spec, task, budget? }`; `budget` is a positive whole number of tokens, by default the project's `ctxBudget` | TaskPacket |
+| `steno/taskPacket` | `{ spec, task, budget? }`. `budget` is a positive whole number of tokens, by default the project's `ctxBudget`. | TaskPacket |
 | `steno/taskDone` | `{ spec, task }` | ChangeResult |
 | `steno/taskReopen` | `{ spec, task }` | ChangeResult |
-| `steno/approve` | `{ spec, phase }`; `phase` is `brief`, `requirements`, `design` or `tasks` | ChangeResult |
-| `steno/specReopen` | `{ spec }`; the spec must be in phase `done`, and moves back to `execute` | ChangeResult |
+| `steno/approve` | `{ spec, phase }`, where `phase` is `brief`, `requirements`, `design` or `tasks` | ChangeResult |
+| `steno/specReopen` | `{ spec }`. The spec must be in phase `done`, and moves back to `execute`. | ChangeResult |
 
 A refused request is answered with a protocol error whose code is `RequestFailed` (-32803) and whose `data` is the [StructuredError](#structurederror).
 
@@ -66,12 +66,12 @@ The result of `initialize`. Only the steno fields are part of the contract.
 | Field | Type | Meaning |
 |---|---|---|
 | `protocolVersion` | `number` | |
-| `notSetUp?` | `true` | Server only: the folder is not a set-up steno project; `specs` and `steering` are then empty. |
+| `notSetUp?` | `true` | Server only: the folder is not a set-up steno project, so `specs` and `steering` are empty. |
 | `specs` | `TreeSpec[]` | One entry per spec folder, newest `created` date first and specs created the same day by name. Specs with no date of their own (an unreadable or unsupported spec, a spec folder with no `spec.yaml`, or a `created` that is not a `YYYY-MM-DD` date) come last, by name. |
 | `steering` | `TreeSteering[]` | One entry per steering file. |
 | `specsDir?` | `string` | The specs folder in use, relative to the root with `/` separators, such as `.steno/specs`. Absent when `notSetUp` is set. A spec's documents are at `<specsDir>/<name>/<document>`. |
 | `steeringDir?` | `string` | The steering folder in use, relative to the root with `/` separators. Absent when `notSetUp` is set. |
-| `agents?` | `string[]` | The agent keys `.steno/config.yaml` lists under `agents:`, as written and in the file's order, unknown keys included; `[]` when it lists none. Absent when `notSetUp` is set. |
+| `agents?` | `string[]` | The agent keys `.steno/config.yaml` lists under `agents:`, as written and in the file's order, unknown keys included. `[]` when it lists none. Absent when `notSetUp` is set. |
 
 The server builds the tree from saved files only. `steno list --json` returns the same tree for the same files, with one difference: for a spec folder that has no `spec.yaml` yet, `steno list` writes one and shows today's date for each approval, where the server shows `null`.
 
@@ -88,9 +88,9 @@ A usable spec has every field except `unsupported`, `unreadable` and `files`. A 
 | `phase?` | `Phase` | |
 | `approvals?` | `{ requirements?, design?, tasks?: string \| null }` | One key per approved stage, none for an unapproved one. The value is a `YYYY-MM-DD` date, or `null` for an approval derived from the documents and not written yet. |
 | `tasks?` | `TaskCounts` | |
-| `next?` | `{ id: string; title: string } \| null` | The task `steno next` would report; `null` when none is left. |
+| `next?` | `{ id: string; title: string } \| null` | The task `steno next` would report, or `null` when none is left. |
 | `documents?` | `string[]` | File names, such as `design.md`. |
-| `taskItems?` | `OutlineItem[]` | Every task of `tasks.md`, nested as in the [Outline](#outlineitem), each with `done` and `optional`; `[]` when the spec has no tasks. |
+| `taskItems?` | `OutlineItem[]` | Every task of `tasks.md`, nested as in the [Outline](#outlineitem), each with `done` and `optional`. `[]` when the spec has no tasks. |
 | `written?` | `true` | The document the current phase writes (brief, requirements, design or tasks) is filled in: it has items of its kind and no template placeholder or empty section left. Absent for a fresh skeleton, a missing document, and in `execute` and `done`. |
 | `unsupported?` | `true` | The spec's `spec.yaml` has a format this steno does not support. |
 | `unreadable?` | `true` | A file of the spec cannot be opened, is not UTF-8 text or cannot be parsed. |
@@ -126,7 +126,7 @@ The same packet `steno ctx` prints.
 | `text` | `string` | The packet itself, as Markdown. |
 | `tokens` | `number` | Its estimated size. |
 | `budget` | `number` | The token budget it was built for. |
-| `files` | `string[]` | Files the task likely touches; an entry ends with ` (new)` when the file does not exist yet. |
+| `files` | `string[]` | Files the task likely touches. An entry ends with ` (new)` when the file does not exist yet. |
 | `trimmed` | `string[]` | Parts left out to fit the budget, and steering files left out with the reason in brackets, such as `steering/tech.md (unsaved edits)`. |
 
 ### ChangeResult
@@ -149,7 +149,7 @@ The state of the spec after a change.
 | Field | Type | Meaning |
 |---|---|---|
 | `protocolVersion` | `number` | |
-| `spec?` | `string` | The spec checked; absent for `steno steer lint`. |
+| `spec?` | `string` | The spec checked. Absent for `steno steer lint`. |
 | `diagnostics` | `Diagnostic[]` | |
 
 Lint errors are returned as this list, never as a StructuredError, and the command then exits with code 2.
@@ -165,7 +165,7 @@ Lint errors are returned as this list, never as a StructuredError, and the comma
 | `message` | `string` | |
 | `spec?` | `string` | Set when the file belongs to a spec. |
 
-The server publishes the same findings as standard `textDocument/publishDiagnostics`: `source` is `steno`, `code` is the `rule`, and the range covers the whole line (0-based in the protocol). `steno steer lint` also reports `steering/no-match`, a fileMatch pattern that matches no file in the repo; the server does not publish that warning.
+The server publishes the same findings as standard `textDocument/publishDiagnostics`: `source` is `steno`, `code` is the `rule`, and the range covers the whole line (0-based in the protocol). `steno steer lint` also reports `steering/no-match`, a fileMatch pattern that matches no file in the repo. The server doesn't publish that warning.
 
 ### Outline
 
@@ -211,7 +211,7 @@ What `steno update` did. A refusal is a [StructuredError](#structurederror) with
 | `updated` | `string[]` | The skill folders whose content changed. Empty with `--check` and when up to date. |
 | `upToDate?` | `true` | Nothing needed installing. |
 | `copiedFallback?` | `true` | Symlinks were refused, so agent folders were copied instead. |
-| `backedUp?` | `string[]` | Where edited skills were copied before being overwritten, under `.steno/skills-backup/`. Only a project with no stamp gets this, with or without `--force`; with a stamp, edits are refused instead. |
+| `backedUp?` | `string[]` | Where edited skills were copied before being overwritten, under `.steno/skills-backup/`. Only a project with no stamp gets this, with or without `--force`. With a stamp, edits are refused instead. |
 | `updates` | `UpdateFinding[]` | What is still out of date after the update, or with `--check`, what is out of date now. |
 
 ### UpdateFinding
@@ -239,7 +239,7 @@ One thing that is out of date, and the single command that fixes it.
 | `unsupported` | The spec's `spec.yaml` has a format this steno does not support. |
 | `unreadable` | A file of the spec cannot be opened, is not UTF-8 text or cannot be parsed. |
 | `unsaved-edits` | Server only: a document the request needs has unsaved edits in the editor. |
-| `lint-blocked` | An approval is blocked by lint errors; `findings` lists them. |
+| `lint-blocked` | An approval is blocked by lint errors, listed in `findings`. |
 | `failed` | Anything else, such as a write that failed. Files a failed change wrote are restored. |
 
 When several apply, the first in this order is reported: `invalid-request` for the arguments, `not-set-up`, `not-found` for the spec, `unsupported` or `unreadable`, `not-found` for the task, `invalid-request` for the approval rules, `unsaved-edits`, `lint-blocked`, `failed`.

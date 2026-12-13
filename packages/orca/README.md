@@ -101,7 +101,7 @@ No skill and no agent can do it for you.
 | You want to | Do this |
 |---|---|
 | See your specs | Expand a spec to see its documents and tasks. The next task is marked. |
-| Read a document | Press its row. It opens in Orca's editor; a task opens its spec's `tasks.md`. |
+| Read a document | Press its row to open it in Orca's editor. A task opens its spec's `tasks.md`. |
 | Move a spec on | Press **Approve** on the document of the current phase. If lint finds an error, the approval is refused and the problems are listed. |
 | Tick off a task | Press **Mark Done** on the task. **Reopen** asks you before it changes anything. |
 | Add work to a finished spec | Choose **Reopen Spec** from the spec's "more" menu, then add tasks to `tasks.md`. |
@@ -122,7 +122,7 @@ running there, the panel asks whether to use it or start a new one.
 
 When the call cannot be typed, because the agent did not start within 30 seconds or Orca refused to type
 into its terminal, it is copied to the clipboard and a notification says where to paste it. On Linux that
-needs `wl-copy`, `xclip` or `xsel`; without one, the notification shows the call to copy by hand.
+needs `wl-copy`, `xclip` or `xsel`. Without one, the notification shows the call so you can copy it by hand.
 
 ## Update and uninstall
 
@@ -147,6 +147,8 @@ orca plugin logs rizanw.steno
 | You see | What to do |
 |---|---|
 | A warning bar naming `npm install -g steno-spec@<version>` | Your agents' `steno` is missing, older than the plugin's or speaks a different protocol. Run that command, then press **Re-check**. |
+| "steno skills in this project are out of date" | The worktree's skills are older than the plugin's. Press **Refresh skills**. If it says a skill was edited, run the `--force` command it names to overwrite your edits. |
+| "This project's skills come from a newer steno" | Run `orca plugin update rizanw.steno`. |
 | "steno stopped in this worktree after it kept crashing" | Press **Restart**. If it stops again, [open an issue](https://github.com/rizanw/steno-spec/issues) and attach the log. |
 | "steno did not answer …, so whether it ran is unknown" | Orca stopped the plugin or it took too long. The specs below the bar show what steno reports now, so check whether the change happened before you try again. |
 | `server for <folder> could not start` in the log | Run `orca plugin update rizanw.steno`, then `orca plugin restart rizanw.steno`. |

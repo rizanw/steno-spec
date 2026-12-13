@@ -31,7 +31,7 @@ steno review --stage drift      # after the last task: does the code still match
 
 | Option | What it does |
 |---|---|
-| `--json` | Prints machine-readable JSON instead of text. Use it in scripts and editor integrations. The output of `list`, `ctx`, `show requirements\|design\|tasks`, `lint`, `steer lint`, `done`, `approve`, `new`, `quick`, `import` and `update` follows the [JSON contract](json-contract.md); other commands' JSON can change between releases. A failed command writes one JSON error object, and nothing else, to standard output. |
+| `--json` | Prints machine-readable JSON instead of text. Use it in scripts and editor integrations. The output of `list`, `ctx`, `show requirements\|design\|tasks`, `lint`, `steer lint`, `done`, `approve`, `new`, `quick`, `import` and `update` follows the [JSON contract](json-contract.md). Other commands' JSON can change between releases. A failed command writes one JSON error object, and nothing else, to standard output. |
 | `--root <dir>` | Runs against the project in `<dir>`. By default steno walks up from the current folder until it finds a `.steno/` folder. Use `steno --root . init` to set up a project inside a folder that already belongs to another steno project. |
 | `--version`, `--help` | Work as you would expect. `--version` also names the JSON contract's protocol version, for example `0.1.2 (protocol 1)`. Every command also accepts `--help`. |
 
@@ -59,13 +59,12 @@ steno init --agent claude,codex,cursor
 
 **Good to know**
 
-- You can run it again at any time. It refreshes the skills, keeps your config, and adds any new agents you name to the `agents:` list.
-- Run again, it guards the installed skills the way [`steno update`](#steno-update) does, and refuses, changing no file, when this steno is older than the one that installed them or when a skill was edited since. `--force` installs anyway. Without a `.steno-stamp`, edited skills are copied to `.steno/skills-backup/` first.
+- You can run it again at any time. It refreshes the skills, keeps your config, and adds any new agents you name to the `agents:` list. Like [`steno update`](#steno-update), it won't overwrite a skill you edited, or skills from a newer steno, unless you add `--force`.
 - For Claude Code it also writes steno's reviewers as read-only sub-agents in `.claude/agents/steno-reviewer-*.md`. Earlier copies are replaced.
 
 ### `steno update`
 
-Reinstalls the project's steno skills and reviewer definitions from the steno you are running, for every agent in `.steno/config.yaml`. Each agent's folder stays linked or copied the way it is now. `AGENTS.md` and your config, specs and steering do not change; the only thing it may add under `.steno/` is the backup described below. Run it after you update the CLI.
+Reinstalls the steno skills and reviewers for every agent in `.steno/config.yaml`, from the steno you're running. Run it after you update the CLI. It leaves `AGENTS.md`, your config, specs and steering alone, and keeps each agent's folder linked or copied as it was.
 
 ```bash
 npm install -g steno-spec
@@ -74,41 +73,48 @@ steno update
 
 | Option | Default | What it does |
 |---|---|---|
-| `-f, --force` | off | Installs even over skills you edited, or skills that a newer steno installed. Reinstalls everything even when it is up to date, which also restores edited reviewer definitions. |
-| `--check` | off | Only reports what is out of date. It writes nothing, not even the release cache, and never asks the registry. |
+| `-f, --force` | off | Overwrites skills you edited, or skills from a newer steno. It also reinstalls everything when nothing is out of date, which restores edited reviewers. |
+| `--check` | off | Only reports what is out of date. It writes nothing and never contacts the registry. |
 
-It refuses, changing no file, when:
+It changes nothing and stops with an error when:
 
-- the project is not set up: run `steno init` first, or fix `.steno/config.yaml` when it cannot be read;
-- this steno is older than the one that installed the skills: run `npm install -g steno-spec`, or `steno update --force` to install the older skills;
-- a skill was edited since steno installed it, in `.agents/skills/` or in an agent's copied folder such as `.cursor/skills/`: the error names each one by its path, and `--force` overwrites them.
+- the project isn't set up, or `.steno/config.yaml` can't be read. Run `steno init`, or fix the file.
+- the skills came from a newer steno. Update the CLI, or use `--force` to install this version's skills.
+- you edited a skill, in `.agents/skills/` or in an agent's copied folder such as `.cursor/skills/`. The error names each one, and `--force` overwrites them.
 
-A project set up before steno recorded what it installed has no `.steno-stamp` in `.agents/skills/`. There, a skill that matches a published steno release is replaced as usual. A skill that matches none, which is most likely your own edit, is copied to `.steno/skills-backup/` at the same path first, with or without `--force`, and the output names each copy. From then on the stamp is written, and edits are refused as above. When `--force` overwrites edits under a stamp, the output names each one.
+steno knows a skill was edited by comparing it with the `.steno-stamp` it writes in `.agents/skills/`. A project set up with steno 0.2.0 or earlier has no stamp yet. There, `steno update` copies any skill that doesn't match a steno release, which is most likely your own edit, to `.steno/skills-backup/` before replacing it, and tells you where.
 
-An agent in `.steno/config.yaml` that this steno does not know, such as one a newer steno added, gets no skills; a `steno: …` line names it.
-
-It prints which skills changed, or that they were up to date. Anything still out of date afterwards, such as a newer steno release, follows as `steno: …` lines on standard error.
+If `.steno/config.yaml` names an agent this steno doesn't know, perhaps one added by a newer steno, that agent gets no skills and steno tells you.
 
 ### The release check
 
-`steno status`, `steno next` and `steno update` tell you when something is out of date, one `steno: …` line per finding on standard error, each ending with the command that fixes it:
+`steno status`, `steno next` and `steno update` tell you when something needs updating, with one `steno: …` line on standard error for each, ending with the command that fixes it:
 
-- a newer steno is published (`npm install -g steno-spec`);
-- the project's skills are older than this steno's, a skill, an agent's skills folder or a reviewer definition is missing, or an agent's skills folder no longer matches them (`steno update`, or `steno update --force` when a skill was edited in `.agents/skills` or in that folder);
-- this steno is older than the one that installed the skills (`npm install -g steno-spec`);
-- `.steno/config.yaml` names an agent this steno does not know (`npm install -g steno-spec`, or fix the name).
-
-With `--json` the lines are not printed; the findings travel in the output as an `updates` list instead: on the result for `status`, on the task for `next` (when no task is left, `next` prints `null` and reports none), and always on the result for `update`. The [JSON contract](json-contract.md#updatefinding) describes each finding. The field is left out when nothing is out of date.
-
-To learn about new releases, steno asks the npm registry for `steno-spec`'s metadata at most once a day. The request runs in a separate background process, so no command waits for it, and the answer is kept in a per-user cache file. It is one GET to the registry npm itself uses: `NPM_CONFIG_REGISTRY`, then the project's `.npmrc`, then yours, then `registry.npmjs.org`. The project's `.npmrc` is the one where npm looks for it, beside the nearest `package.json` or `node_modules` at or above the project, so in a monorepo it is usually the one at the repository root. Yours is `NPM_CONFIG_USERCONFIG` when set, otherwise `~/.npmrc`. npm's global config file is not read; set `NPM_CONFIG_REGISTRY` if your registry is named only there. It sends no project data and no login token. A `${VAR}` in your own `.npmrc` is filled in as npm does, but never in the project's: a cloned repository could otherwise send any secret in your environment to a server it names. A project `registry=` that uses a variable is skipped. The cache remembers which registry answered, and a newer release is only reported while that registry is still the one in use, so a repository whose `.npmrc` names its own registry cannot change the notice you see in other projects. The check runs at most once a day even when many commands run at once: the attempt is recorded under a lock file before the request goes out, so only one command sends it. No other command starts it, `steno update --check` does not either, and so the language server and the editor plugins never do.
-
-Turn it off in any of three ways; the skill checks, which only read local files, keep working:
-
-| How | Scope |
+| You see | Run |
 |---|---|
-| `updateCheck: false` in `.steno/config.yaml` | This project. |
-| `STENO_NO_UPDATE_CHECK=1` (any non-empty value) | Wherever the variable is set. |
-| `CI` set to anything but `false` or `0` | CI runners, which set it on their own. |
+| A newer steno is out. | `npm install -g steno-spec` |
+| The project's skills are out of date, missing, or don't match an agent's folder. | `steno update` (or `steno update --force` if you edited one) |
+| Your steno is older than the one that installed the skills. | `npm install -g steno-spec` |
+| `.steno/config.yaml` names an agent this steno doesn't know. | `npm install -g steno-spec`, or fix the name |
+
+With `--json` nothing is printed. The same findings come as an `updates` list instead, on the result of `status` and `update` and on the task from `next`. The field is left out when there's nothing to report. See [UpdateFinding](json-contract.md#updatefinding).
+
+To find out about new releases, steno asks the npm registry about `steno-spec` at most once a day. That's a single GET, with no project data and no login token. It runs in the background so no command waits for it, and the answer is cached for your user. Only `status`, `next` and `update` start it. `steno update --check`, the language server and the editor plugins never do.
+
+A few details, for the curious:
+
+- **Which registry.** The same one npm uses: `NPM_CONFIG_REGISTRY`, then the project's `.npmrc`, then yours (`NPM_CONFIG_USERCONFIG` or `~/.npmrc`), then `registry.npmjs.org`. The project's `.npmrc` is the one beside the nearest `package.json` or `node_modules`, which in a monorepo is usually at the root. npm's global config isn't read, so if your registry is set only there, set `NPM_CONFIG_REGISTRY`.
+- **Variables.** steno fills in a `${VAR}` in your own `.npmrc`, as npm does, but never in a project's. Otherwise a cloned repository could send a secret from your environment to a server of its choice. A project `registry=` that uses a variable is ignored.
+- **Other projects.** The cache remembers which registry answered. A repository whose `.npmrc` names its own registry can't change the notice you see in other projects.
+- **Many commands at once.** Only one of them sends the request.
+
+There are three ways to turn it off. The skill checks only read local files, so they keep working.
+
+| How | Where |
+|---|---|
+| `updateCheck: false` in `.steno/config.yaml` | This project |
+| `STENO_NO_UPDATE_CHECK=1` (any value) | Wherever the variable is set |
+| `CI` set to anything but `false` or `0` | CI runners, which set it themselves |
 
 ---
 
@@ -213,8 +219,8 @@ Checks your steering files for problems. It exits with code 2 if it finds any er
 | `steering/size` | warn | The file is over 4 KB (6 KB for `database.md`, which also carries the schema). | Trim it, or split a topic into its own file. |
 | `steering/placeholder` | warn | Template text like `<template placeholder>` is still there. | Replace it with real content. |
 | `steering/code-dump` | warn | A code block of 16 lines or more. Blocks tagged ```` ```schema ```` are exempt. | Name the file instead, so steno can fetch it when a task needs it. |
-| `config/unknown-key` | warn | `.steno/config.yaml` has a key steno doesn't know; it is ignored. | Fix the typo or remove the key. |
-| `config/invalid-value` | warn | A key in `.steno/config.yaml` has a value steno can't use; the default is used instead. | Set a valid value. |
+| `config/unknown-key` | warn | `.steno/config.yaml` has a key steno doesn't know, so it is ignored. | Fix the typo or remove the key. |
+| `config/invalid-value` | warn | A key in `.steno/config.yaml` has a value steno can't use, so the default is used instead. | Set a valid value. |
 
 ### `steno steer list`
 
@@ -339,7 +345,7 @@ steno show steering/tech
 | `T2`, `T2.1` | a task with its requirement and design links and its sub-tasks |
 | `requirements`, `design`, `tasks` | a short outline of that document |
 | `intro`, `glossary`, `brief` | that part of the spec |
-| `steering/<file>` | a steering file; the `.md` can be left off |
+| `steering/<file>` | a steering file (you can leave off the `.md`) |
 
 ### `steno trace [spec]`
 

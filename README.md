@@ -78,8 +78,7 @@ Here is the same CLI run by hand on the finished spec in [examples/link-shortene
 
 ![steno status, show and ctx running on the link-shortener example](./assets/demo.gif)
 
-The packet is what keeps it cheap. For `T2.1`, this is all the agent reads (shortened here; run
-`steno ctx T2.1` in the example to see the whole packet):
+The packet is what keeps it cheap. For `T2.1`, this is all the agent reads. It's shortened here, so run `steno ctx T2.1` in the example to see the whole packet:
 
 ```md
 # T2.1 Accept `expiresAt` in `LinkService.create`, store it only when given
@@ -127,8 +126,8 @@ Want to look around first? `npx steno-spec init --agent claude` sets up a projec
 anything. Install the CLI before you hand work to your agent, though, because the skills call `steno`
 directly.
 
-You can name any of `claude, codex, opencode, antigravity, cursor, copilot, gemini, kiro`
-([details](docs/agents.md)). Then open your agent and ask:
+Each supported agent has a key, such as `claude`, `codex`, `copilot`, `cursor`, `gemini` or `kiro`.
+`steno init --list-agents` prints them all ([details](docs/agents.md)). Then open your agent and ask:
 
 ```text
 > generate steering                       # once per project
@@ -172,12 +171,12 @@ the next stage until you approve it.
 | Phase | Say to your agent | Skill | CLI underneath |
 |---|---|---|---|
 | Steering *(once per project)* | "generate steering" | `steno-steer` | `steno steer scan`, `steno steer new --all`, `steno steer lint` |
-| 0. Brief *(optional)* | "brainstorm this idea first" | `steno-brainstorm` | `steno new --brief`; EGM `egm-brainstorm` on request |
+| 0. Brief *(optional)* | "brainstorm this idea first" | `steno-brainstorm` | `steno new --brief`, or EGM's `egm-brainstorm` if you ask for it |
 | 1. Requirements | "start a spec for …" | `steno-spec` | `steno new`, `steno lint requirements` |
 | 2. Design | "write the design" | `steno-design` | `steno approve requirements`, `steno lint design` |
 | 3. Tasks | "break it into tasks" | `steno-tasks` | `steno approve design`, `steno lint tasks`, `steno trace` |
 | 4. Execute | "do the next task" | `steno-run` | `steno next`, `steno ctx`, `steno done` |
-| Review *(any time)* | "review the design" | `steno-review` | `steno review --stage …`; EGM `egm-review` with `reviewer: egm` |
+| Review *(any time)* | "review the design" | `steno-review` | `steno review --stage …`, or EGM's `egm-review` with `reviewer: egm` |
 
 Running `steno new` yourself only gives you an empty template. Ask your agent instead: it explores the
 code, outlines the requirements, writes the criteria, fixes the lint and hands the result back to you.

@@ -8,7 +8,7 @@ Short answers to the questions people ask before they try steno. Each one links 
 
 ## Does steno call a model?
 
-No. The CLI scaffolds, lints, traces and assembles context, and it never calls a model. The thinking is left to the agent you already use, working on your code the way it always has. The language server and the editor plugins make no network connections. See [Concepts](concepts.md#the-split-agent-writes-cli-checks).
+No. The CLI scaffolds, lints, traces and assembles context, and it never calls a model. The thinking is left to the agent you already use, working on your code the way it always has. The language server and the editor plugins make no network connections. The CLI makes one: about once a day it asks the npm registry whether a newer steno is out, sending no project data, and you can [turn that off](cli.md#the-release-check). See [Concepts](concepts.md#the-split-agent-writes-cli-checks).
 
 ## How much of the spec does the agent read for a task?
 

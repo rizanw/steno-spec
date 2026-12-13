@@ -13,7 +13,7 @@ the skills folder of each agent that loads them from a folder of its own. An age
 |---|---|---|---|
 | Amp | `amp` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
 | Auggie | `auggie` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| BoldCreate (formerly Code Studio) | `boldcreate` | `.agents/skills/` | reads `.agents/skills/` itself, no link; sub-agents not confirmed, which a review needs |
+| BoldCreate | `boldcreate` | `.agents/skills/` | formerly Code Studio; reads `.agents/skills/` itself, no link; sub-agents not confirmed, which a review needs |
 | Claude Code | `claude` | `.claude/skills/` | reviewers installed as sub-agents in `.claude/agents/`; invoke as `/steno-spec` etc., or just describe what you want |
 | Cline | `cline` | `.cline/skills/` | a review needs sub-agents, which Cline may offer only in its CLI |
 | CodeArts | `codearts` | `.codeartsdoer/skills/` | |

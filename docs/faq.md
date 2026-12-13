@@ -4,7 +4,7 @@ Short answers to the questions people ask before they try steno. Each one links 
 
 ## Which coding agents does steno work with?
 
-`steno init --agent` takes a key for each of 35 agents, among them Claude Code, OpenAI Codex, GitHub Copilot, Cursor, Gemini CLI, Kiro, Cline, Qoder, Trae, Amp and Junie. Give the key of every agent you use: steno links the skills where that agent looks and records it, so the VS Code extension and the Orca plugin can hand work to it. For any other agent, `steno init` adds a block to `AGENTS.md`, which most agents read. See [Agents](agents.md).
+`steno init --agent` takes a key for each supported agent, among them Claude Code, OpenAI Codex, GitHub Copilot, Cursor, Gemini CLI, Kiro, Cline, Qoder, Trae, Amp and Junie. Give the key of every agent you use: steno links the skills where that agent looks and records it, so the VS Code extension and the Orca plugin can hand work to it. For any other agent, `steno init` adds a block to `AGENTS.md`, which most agents read. See [Agents](agents.md).
 
 ## Does steno call a model?
 

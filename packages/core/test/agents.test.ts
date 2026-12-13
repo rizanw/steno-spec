@@ -36,9 +36,7 @@ describe('reviewer agents', () => {
 });
 
 describe('agent table', () => {
-  const added = ['bob', 'cline', 'codearts', 'codebuddy', 'grok', 'qoder', 'trae'];
-
-  it('keeps the first eight agents exactly as they were', () => {
+  it('lists the agents set up first, with their folders and notes', () => {
     expect(AGENTS.slice(0, 8)).toEqual([
       { key: 'codex', label: 'OpenAI Codex', skillsDir: '.agents/skills', native: true },
       { key: 'opencode', label: 'OpenCode', skillsDir: '.agents/skills', native: true },
@@ -64,7 +62,7 @@ describe('agent table', () => {
     for (const a of native) expect(a).toEqual({ key: a.key, label: a.label, skillsDir: '.agents/skills', native: true });
   });
 
-  it('adds the later agents with a skills folder of their own and nothing else', () => {
+  it('gives these agents a skills folder of their own, with no sub-agent folder or note', () => {
     expect(AGENTS.slice(8, 15)).toEqual([
       { key: 'bob', label: 'IBM Bob', skillsDir: '.bob/skills' },
       { key: 'cline', label: 'Cline', skillsDir: '.cline/skills' },
@@ -74,11 +72,22 @@ describe('agent table', () => {
       { key: 'qoder', label: 'Qoder', skillsDir: '.qoder/skills' },
       { key: 'trae', label: 'Trae', skillsDir: '.trae/skills' },
     ]);
-    for (const a of AGENTS.filter(a => added.includes(a.key))) {
+    for (const a of AGENTS.slice(8, 15)) {
       expect(a.native).toBeUndefined();
       expect(a.subagentsDir).toBeUndefined();
       expect(a.note).toBeUndefined();
     }
+  });
+  it('matches the table in docs/agents.md: one row per agent, with its label, key and skills folder', () => {
+    const doc = readFileSync(join(__dirname, '..', '..', '..', 'docs', 'agents.md'), 'utf8');
+    // the first table under the heading; the page has other tables further down
+    const lines = doc.slice(doc.indexOf('## Supported agents')).split('\n');
+    const start = lines.findIndex(l => l.startsWith('| Agent |'));
+    const end = lines.findIndex((l, i) => i > start && !l.startsWith('|'));
+    const rows = lines.slice(start + 2, end).map(l => l.split('|').slice(1, 4).map(c => c.trim()));
+    const expected = AGENTS.map(a => [a.label, `\`${a.key}\``, `\`${a.skillsDir}/\``]);
+    const byKey = (x: string[], y: string[]) => x[1].localeCompare(y[1]);
+    expect(rows.sort(byKey)).toEqual(expected.sort(byKey));
   });
 });
 

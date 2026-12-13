@@ -343,6 +343,23 @@ describe('the live worker', () => {
       live.dispose();
     });
 
+    it('saves nothing when the picked terminal runs an agent the config does not record', async () => {
+      const running = [{ terminalId: 't7', title: 'A', agent: 'gemini', state: 'waiting', stateStartedAt: 0 }];
+      const { live, calls, store } = await worktree(running, undefined, 'agents:\n  - claude\n');
+      const answers = { action: 'run', agent: 'claude', terminal: 't7' };
+      expect(await dispatch(live.handlers, { type: 'steno.submit', form: 'agentPick', key: 'task:a/T1', answers } as never)).toEqual({ nothing: 'This project does not record gemini.' });
+      expect(store.get('defaultAgents')).toBeUndefined();
+      expect(calls.filter(c => c.method === 'terminal.sendText')).toEqual([]);
+      live.dispose();
+    });
+
+    it('offers every agent Orca can start and keeps the saved one when the config lists no agents', async () => {
+      const { live } = await worktree([], 'claude', 'specsDir: .steno/specs\n');
+      expect(await dispatch(live.handlers, { type: 'steno.act', key: '', action: 'chooseAgent' })).toEqual({ form: 'defaultAgent', choices: launchable() });
+      expect((await dispatch(live.handlers, { type: 'steno.panel' })).defaultAgent).toBe('claude');
+      live.dispose();
+    });
+
     it('refuses New Spec handing the first document to an agent the config does not record', async () => {
       const { live, calls } = await worktree([], undefined, 'agents:\n  - codex\n');
       const answers = { kind: 'feature', name: 'b', title: '', description: '', writer: 'agent', agent: 'claude' };

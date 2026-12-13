@@ -189,6 +189,9 @@ export function liveHandlers(
           // checked again here: a pick made before the config changed, or crafted, must not start an unrecorded agent
           const offered = launchable(recorded());
           if (agent && !offered.includes(agent)) return { nothing: `This project does not record ${agent}.` };
+          // checked before the pick is saved, so a refused hand-off leaves the worktree's agent as it was
+          const target = terminal ? (await runningAgents(orca, active.workspaceId)).find(r => r.terminalId === terminal) : undefined;
+          if (target && !offered.includes(target.agent)) return { nothing: `This project does not record ${target.agent}.` };
           // the first pick in a worktree becomes its agent, as the VS Code extension saves the first one it is given
           if (agent && await savedAgent(orca, active.folder, recorded()) === undefined) {
             await saveAgent(orca, active.folder, agent).catch(() => undefined);
@@ -196,8 +199,6 @@ export function liveHandlers(
             refresh();
           }
           if (terminal) {
-            const target = (await runningAgents(orca, active.workspaceId)).find(r => r.terminalId === terminal);
-            if (target && !offered.includes(target.agent)) return { nothing: `This project does not record ${target.agent}.` };
             const sent = await sendTo(orca, active.workspaceId, terminal, handoff, copy);
             return 'sent' in sent ? { done: true } : sent;
           }

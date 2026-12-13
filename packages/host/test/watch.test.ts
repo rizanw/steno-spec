@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { listInstructions, type FolderReader } from '@steno/core/host';
-import { watchInstructions } from '../src/watch.js';
+import { watchInstructions, watchSkills } from '../src/watch.js';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'steno-host-watch-'));
 
@@ -88,6 +88,42 @@ describe('the instruction watcher', () => {
     watchInstructions(dir, () => { changes++; }, aborted.signal);
     writeFileSync(join(dir, 'AGENTS.md'), '# agents');
     await new Promise(r => setTimeout(r, 200));
+    expect(changes).toBe(0);
+  });
+});
+
+describe('the skills watcher', () => {
+  it('reports once after a burst of writes to the stamp, including in a skills folder created after the watch started', async () => {
+    const dir = temp();
+    mkdirSync(join(dir, '.agents'));
+    stop = new AbortController();
+    let changes = 0;
+    watchSkills(dir, () => { changes++; }, stop.signal, 100);
+    await settle();
+    mkdirSync(join(dir, '.agents', 'skills'));
+    await until(() => changes === 1);
+    await settle();
+    for (let i = 0; i < 5; i++) writeFileSync(join(dir, '.agents', 'skills', '.steno-stamp'), `{"n":${i}}`);
+    await until(() => changes === 2);
+    await settle();
+    expect(changes).toBe(2);
+  });
+
+  it('ignores other names in .agents and reports nothing once stopped', async () => {
+    const dir = temp();
+    mkdirSync(join(dir, '.agents', 'skills'), { recursive: true });
+    stop = new AbortController();
+    let changes = 0;
+    watchSkills(dir, () => { changes++; }, stop.signal, 50);
+    // macOS can still report the folders made just before the watch began
+    await settle(); await settle();
+    changes = 0;
+    writeFileSync(join(dir, '.agents', 'notes.md'), 'x');
+    await settle();
+    expect(changes).toBe(0);
+    stop.abort();
+    writeFileSync(join(dir, '.agents', 'skills', '.steno-stamp'), '{}');
+    await settle();
     expect(changes).toBe(0);
   });
 });

@@ -57,3 +57,39 @@ export function watchInstructions(folder: string, changed: () => void, signal: A
   signal.addEventListener('abort', close, { once: true });
   arm();
 }
+
+/**
+ * Call `changed` once things settle after the project's installed skills may have changed, until `signal` aborts.
+ * Every install and `steno update` rewrites the stamp in `.agents/skills`, so watching that folder and `.agents`
+ * (for when it first appears) without recursing sees an update run from a terminal or by an agent. A hand edit deep
+ * inside one skill is not seen, which is fine: it does not change whether the skills are out of date.
+ * An update writes many files, so calls are held until `settleMs` passes with no new change.
+ */
+export function watchSkills(folder: string, changed: () => void, signal: AbortSignal, settleMs = 500): void {
+  const watchers = new Map<string, { watcher: FSWatcher; ino: number }>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const fire = () => { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = undefined; if (!signal.aborted) changed(); }, settleMs); };
+  const drop = (dir: string) => { watchers.get(dir)?.watcher.close(); watchers.delete(dir); };
+  const arm = () => {
+    if (signal.aborted) return;
+    for (const dir of ['.agents', '.agents/skills']) {
+      let ino: number | undefined;
+      try { const s = statSync(at(folder, dir)); if (s.isDirectory()) ino = s.ino; } catch { /* not there yet */ }
+      if (watchers.get(dir)?.ino === ino) continue;
+      drop(dir);
+      if (ino === undefined) continue;
+      try {
+        const watcher = watch(at(folder, dir), (_event, name) => {
+          // `skills` appearing or going inside `.agents` changes what the second watch should hold
+          if (dir === '.agents' && name?.toString() !== 'skills' && name !== null) return;
+          arm();
+          fire();
+        });
+        watcher.on('error', () => { if (watchers.get(dir)?.watcher === watcher) drop(dir); });
+        watchers.set(dir, { watcher, ino });
+      } catch { /* removed between the check and the watch; its parent reports it if it comes back */ }
+    }
+  };
+  signal.addEventListener('abort', () => { if (timer) clearTimeout(timer); for (const dir of [...watchers.keys()]) drop(dir); }, { once: true });
+  arm();
+}

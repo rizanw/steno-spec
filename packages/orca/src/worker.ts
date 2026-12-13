@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { Disposable, OrcaWorkerApi, PanelRequestContext } from 'orca/worker';
 import type { UpdateFinding } from '@steno/core';
 import { checkSkills, type RunCli } from '@steno/core/host';
-import { createPool, type AgentSteno, type ServerPool } from '@steno/host';
+import { createPool, watchSkills, type AgentSteno, type ServerPool } from '@steno/host';
 import { REQUEST_TYPES, type ActResult, type InputOf, type RequestOf, type RequestType, type Responses, type Snapshot } from './shared/messages.js';
 import { buildSnapshot, streamSnapshots } from './worker/snapshot.js';
 import { applyChange, changeOf, CHANGES, type Change, type ChangeRequest } from './worker/changes.js';
@@ -134,6 +134,8 @@ export function liveHandlers(
     const offSetUp = next.server.onChange(followSetUp);
     stream.signal.addEventListener('abort', offSetUp, { once: true });
     followSetUp();
+    // the server does not watch `.agents/`, so a `steno update` run in a terminal or by an agent is only seen here
+    watchSkills(next.folder, () => { if (setUp) void checkSkillsOf(next); }, stream.signal);
     // a steno installed since the last worktree, or a PATH changed with it, shows on the next focus
     void recheck();
     void loadAgent(next.folder);

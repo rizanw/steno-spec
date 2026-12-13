@@ -2,7 +2,7 @@
 // so a client that reconnects never shows what it had before; after that, any burst of changes becomes one push.
 import { existsSync } from 'node:fs';
 import type { PluginHandlerContext } from '@getpaseo/plugin/server';
-import { panelRows, parentProject } from './vendor/host.mjs';
+import { panelRows, parentProject, watchSkills } from './vendor/host.mjs';
 import type { Action, PanelSnapshot, UpdateFinding } from '../shared/contracts';
 import { UNCHECKED, type AgentSteno } from './agent-steno';
 import type { IntentStore } from './intent';
@@ -69,7 +69,7 @@ export interface PanelOptions {
   intents?: IntentStore;
   /** checks the agents' `steno` once per subscription; its answer is pushed like any other change */
   checkAgentSteno?: () => Promise<AgentSteno>;
-  /** checks the directory's skills; run once the server first reports a set-up project, and on each recheck */
+  /** checks the directory's skills; run once the server first reports a set-up project, on each recheck, and after the installed skills change on disk */
   checkSkills?: (directory: string) => Promise<UpdateFinding[]>;
   /** where a refresh or a set-up asks the open panels to check the skills again */
   skillsChecks?: SkillsChecks;
@@ -134,6 +134,8 @@ export async function streamPanel(pool: ServerPool, stream: PanelStream, options
   options.checkAgentSteno?.().then(found => { agentSteno = found; changed(); }, () => {});
   // the watch starts before the first push, so a file written in between is either listed or signalled
   watchInstructions(directory, changed, signal);
+  // the server does not watch `.agents/`, so a `steno update` run in a terminal or by an agent is only seen here
+  if (options.checkSkills) watchSkills(directory, () => { if (setUp) checkSkills(); }, signal);
 
   await firstTree(server);
   followSetUp();

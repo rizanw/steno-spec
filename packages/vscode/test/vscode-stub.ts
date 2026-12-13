@@ -75,7 +75,7 @@ export const recorded: {
   /** the messages shown as modal dialogs, also recorded under their severity */
   modal: string[];
   /** each quick pick shown: its title, the labels it offered and whether it allowed several */
-  picks: { title?: string; labels: string[]; many?: boolean }[];
+  picks: { title?: string; placeHolder?: string; labels: string[]; many?: boolean }[];
   /** each input box shown: its prompt and the validator it was given, so a test can run it */
   inputs: { title?: string; prompt?: string; placeHolder?: string; validate?: InputValidator }[];
   /** the documents `save()` was called on */
@@ -124,6 +124,7 @@ export function resetRecorded(): void {
   answers.input = undefined;
   answers.many = undefined;
   window.activeTextEditor = undefined;
+  activeEditorChanges.dispose();
   workspace.textDocuments = [];
   workspace.isTrusted = true;
 }
@@ -181,7 +182,16 @@ interface ShowQuickPick {
 export type InputValidator = (value: string) => string | undefined | null | Promise<string | undefined | null>;
 export interface InputBoxOptions { title?: string; prompt?: string; placeHolder?: string; value?: string; validateInput?: InputValidator }
 
+const activeEditorChanges = new EventEmitter<{ document: TextDocument } | undefined>();
+
+/** Test helper: make the file at `path` the active editor (or none) and fire `onDidChangeActiveTextEditor`. */
+export function setActiveEditor(path?: string): void {
+  window.activeTextEditor = path === undefined ? undefined : { document: { uri: Uri.file(path), isDirty: false, save: async () => true } };
+  activeEditorChanges.fire(window.activeTextEditor);
+}
+
 export const window = {
+  onDidChangeActiveTextEditor: activeEditorChanges.event,
   showInformationMessage: show(recorded.info),
   showWarningMessage: show(recorded.warning),
   showErrorMessage: show(recorded.error),
@@ -197,7 +207,7 @@ export const window = {
       const want = answers.many?.shift();
       return want && list.filter(i => want.includes(i.label));
     }
-    recorded.picks.push({ title: options?.title, labels: list.map(i => i.label) });
+    recorded.picks.push({ title: options?.title, placeHolder: options?.placeHolder, labels: list.map(i => i.label) });
     const want = next(answers.pick);
     return list.find(i => i.label === want);
   }) as ShowQuickPick,

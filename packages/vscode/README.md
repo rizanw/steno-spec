@@ -125,8 +125,8 @@ never contains your files.
 | **Run Next Task** | a spec in execute | do its next open task |
 | **Generate Steering** | the Steering view | write the steering files |
 
-Pick your agent once with **steno: Choose Coding Agent**, or from the status bar. The list shows the
-agents found on your machine:
+Pick your agent once per project folder with **steno: Choose Coding Agent**, or from the status bar,
+which shows the agent of the folder your active editor is in. The list shows the agents found on your machine:
 
 | Agent | How the call arrives |
 |---|---|

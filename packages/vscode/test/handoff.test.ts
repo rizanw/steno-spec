@@ -7,7 +7,7 @@ import {
 } from './vscode-stub.js';
 import { cmdLine } from '@steno/core/host';
 import { ADAPTERS, type Probe } from '../src/agents.js';
-import { AGENT_KEY, Chooser } from '../src/chooser.js';
+import { AGENT_KEY, AGENTS_KEY, Chooser } from '../src/chooser.js';
 import {
   PHASE_COMMANDS, REVIEW_COMMAND, RUN_NEXT_COMMAND, RUN_TASK_COMMAND, STEER_COMMAND, WRITE_COMMAND,
   dirtyFor, handOff, registerHandoffs, terminalOptions, type Deps,
@@ -42,13 +42,16 @@ function probe(over: Partial<Probe> = {}, stenoIn: string[] = [ROOT]): Probe {
 }
 
 const server = (f = APP, t: SpecTree = tree()) => ({ folder: f, tree: t, state: 'running' }) as unknown as FolderServer;
-const pool = (...servers: FolderServer[]) => ({ all: () => servers, onDidChange: () => ({ dispose() {} }) }) as unknown as ServerPool;
+const pool = (...servers: FolderServer[]) => ({ all: () => servers, get: () => undefined, onDidChange: () => ({ dispose() {} }) }) as unknown as ServerPool;
 
 /** The deps of a handoff, with the agent `id` already saved (or none). */
 function deps(id?: string, p: Probe = probe()): Deps & { state: ReturnType<typeof memento> } {
   const state = memento(id ? { [AGENT_KEY]: id } : {});
   return { chooser: new Chooser(state, p, pool(server())), probe: p, state };
 }
+
+/** The agent ids the handoff saved per folder, by folder URI. */
+const savedPerFolder = (d: { state: ReturnType<typeof memento> }) => d.state.values.get(AGENTS_KEY);
 
 const RUN = { kind: 'run', spec: 'auth', task: 'T1' } as const;
 const label = (id: string) => ADAPTERS.find(a => a.id === id)!.label;
@@ -136,6 +139,7 @@ describe('handOff', () => {
       expect(recorded.clipboard).toEqual(['$steno-run T1 auth']);
       expect(recorded.info).toEqual([`${label('codex')} was not found. Skill call copied; paste it into your agent`]);
       expect(d.state.values.get(AGENT_KEY)).toBe('codex');
+      expect(savedPerFolder(d)).toBeUndefined();
     });
 
     it('copies the call when the agent extension is no longer installed', async () => {
@@ -190,13 +194,42 @@ describe('handOff', () => {
       answers.pick = 'Codex CLI (terminal)';
       await handOff(d, server(), RUN);
       expect(recorded.picks).toHaveLength(1);
-      expect(d.state.values.get(AGENT_KEY)).toBe('codex');
+      expect(savedPerFolder(d)).toEqual({ [APP.uri.toString()]: 'codex' });
+      expect(recorded.terminals).toHaveLength(1);
+    });
+
+    it('drops a saved agent the folder does not record and asks among the recorded ones', async () => {
+      const d = deps('claude');
+      answers.pick = 'Codex CLI (terminal)';
+      await handOff(d, server(APP, tree({ agents: ['codex'] })), RUN);
+      expect(recorded.picks.map(p => p.labels)).toEqual([['Codex CLI (terminal)', 'Copy to clipboard']]);
+      expect(savedPerFolder(d)).toEqual({ [APP.uri.toString()]: 'codex' });
       expect(recorded.terminals).toHaveLength(1);
     });
 
     it('uses the saved agent without asking', async () => {
       await handOff(deps('clipboard'), server(), RUN);
       expect(recorded.picks).toEqual([]);
+    });
+
+    it('saves the pick for its own folder and leaves another folder\'s agent unchanged', async () => {
+      const other = folder('/work/other', 1);
+      const d = deps(undefined, probe({}, [ROOT, '/work/other']));
+      await d.chooser.save(other, ADAPTERS.find(a => a.id === 'clipboard')!);
+      answers.pick = 'Codex CLI (terminal)';
+      await handOff(d, server(), RUN);
+      expect(savedPerFolder(d)).toEqual({ [other.uri.toString()]: 'clipboard', [APP.uri.toString()]: 'codex' });
+      await handOff(d, server(other), RUN);
+      expect(recorded.picks).toHaveLength(1);
+      expect(recorded.clipboard).toEqual(['/steno-run T1 auth']);
+    });
+
+    it('uses a workspace-wide agent saved by an older version for a folder with none of its own', async () => {
+      const d = deps('codex');
+      await handOff(d, server(), RUN);
+      expect(recorded.picks).toEqual([]);
+      expect(recorded.terminals).toHaveLength(1);
+      expect(savedPerFolder(d)).toBeUndefined();
     });
   });
 

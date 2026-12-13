@@ -179,7 +179,7 @@ describe('the New spec flow', () => {
   /** The handoff deps, with the clipboard saved as the agent so a handoff shows up in `recorded.clipboard`. */
   function deps(): Deps {
     const probe: Probe = { hasExtension: () => false, env: { path: '', windows: false }, exists: () => false };
-    const none = { all: () => [], onDidChange: () => ({ dispose() {} }) } as unknown as ServerPool;
+    const none = { all: () => [], get: () => undefined, onDidChange: () => ({ dispose() {} }) } as unknown as ServerPool;
     return { chooser: new Chooser(memento({ [AGENT_KEY]: 'clipboard' }), probe, none), probe };
   }
 

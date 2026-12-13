@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import fc from 'fast-check';
 import { EventEmitter, Uri, answers, folder, handlers, installed, memento, recorded, resetRecorded, setActiveEditor, workspace } from './vscode-stub.js';
 import { ADAPTERS, type Probe } from '../src/agents.js';
-import { AGENT_KEY, AGENTS_KEY, CHOOSE_COMMAND, Chooser, hostProbe, offer, pickerItems, registerChooser } from '../src/chooser.js';
+import { AGENT_KEY, AGENTS_KEY, CHOOSE_COMMAND, Chooser, FALLBACK, hostProbe, offer, pickerItems, registerChooser } from '../src/chooser.js';
 import type { FolderServer, ServerPool } from '../src/servers.js';
 import type { SpecTree } from '../src/protocol.js';
 
@@ -122,7 +122,7 @@ describe('Chooser', () => {
     const state = memento();
     const chooser = new Chooser(state, probe, fakePool(project).pool);
     answers.pick = 'Codex CLI (terminal)';
-    expect(await chooser.pick()).toEqual({ adapter: byId('codex'), keep: true });
+    expect(await chooser.pick()).toEqual({ adapter: byId('codex'), fallback: false });
     expect(recorded.picks[0].labels).toEqual(['Copilot Chat', 'Codex CLI (terminal)', 'Copy to clipboard']);
     expect(state.values.size).toBe(0);
   });
@@ -136,20 +136,44 @@ describe('Chooser', () => {
   it('pick offers only the clipboard, with the hint naming the installed agents, when no recorded one is installed', async () => {
     const chooser = new Chooser(memento(), probe, fakePool(project).pool);
     answers.pick = 'Copy to clipboard';
-    expect(await chooser.pick(['gemini'])).toEqual({ adapter: byId('clipboard'), keep: false });
+    expect(await chooser.pick(['gemini'])).toEqual({ adapter: byId('clipboard'), fallback: true });
     expect(recorded.picks[0].labels).toEqual(['Copy to clipboard']);
     expect(recorded.picks[0].placeHolder).toBe(
       'None of the agents this project records can be started here. Run steno init --agent KEY with one of: copilot, codex');
   });
 
-  it('current drops a saved agent the project does not record or this machine lacks, and keeps the clipboard', () => {
+  it('current drops a saved agent the project does not record or this machine lacks', () => {
     const { pool } = fakePool(project);
     const saved = (id: string) => new Chooser(memento({ [AGENT_KEY]: id }), probe, pool);
     expect(saved('codex').current(W0, ['codex'])).toBe(byId('codex'));
     expect(saved('codex').current(W0, ['copilot'])).toBeUndefined();
     expect(saved('gemini').current(W0, ['gemini'])).toBeUndefined();
     expect(saved('codex').current(W0, undefined)).toBe(byId('codex'));
-    expect(saved('clipboard').current(W0, [])).toBe(byId('clipboard'));
+  });
+
+  it('current keeps a clipboard chosen among other agents, even once a recorded agent is installed', async () => {
+    const chooser = new Chooser(memento(), probe, fakePool(project).pool);
+    await chooser.save(W0, byId('clipboard'));
+    expect(chooser.current(W0, ['codex'])).toBe(byId('clipboard'));
+    expect(chooser.current(W0, [])).toBe(byId('clipboard'));
+  });
+
+  it('current keeps a clipboard saved as the only choice until the picker offers an agent', async () => {
+    const state = memento();
+    const chooser = new Chooser(state, probe, fakePool(project).pool);
+    await chooser.save(W0, byId('clipboard'), true);
+    expect(savedIds(state)).toEqual({ '/work/0': FALLBACK });
+    expect(chooser.current(W0, ['gemini'])).toBe(byId('clipboard'));
+    expect(chooser.current(W0, ['codex'])).toBeUndefined();
+    expect(chooser.current(W0, [])).toBeUndefined();
+  });
+
+  it('reads a clipboard saved workspace-wide by an older version as a fallback', () => {
+    const chooser = new Chooser(memento({ [AGENT_KEY]: 'clipboard' }), probe, fakePool(project).pool);
+    expect(chooser.current(W0, ['gemini'])).toBe(byId('clipboard'));
+    expect(chooser.current(W0, ['codex'])).toBeUndefined();
+    const none: Probe = { ...probe, hasExtension: () => false, exists: () => false };
+    expect(new Chooser(memento({ [AGENT_KEY]: 'clipboard' }), none, fakePool(project).pool).current(W0, [])).toBe(byId('clipboard'));
   });
 
   it('current keeps a saved agent while the project lists no agents, and offers every installed one', async () => {
@@ -268,12 +292,12 @@ describe('steno.agent.choose', () => {
     expect(state.values.get(AGENT_KEY)).toBe('claude');
   });
 
-  it('saves nothing when the clipboard was the only agent offered', async () => {
+  it('saves the clipboard as a fallback when it was the only agent offered', async () => {
     const { state, run } = setUp(memento(), { ...project, agents: ['gemini'] });
     answers.pick = 'Copy to clipboard';
     await run();
     expect(recorded.picks.map(p => p.labels)).toEqual([['Copy to clipboard']]);
-    expect(state.values.get(AGENTS_KEY)).toBeUndefined();
+    expect(savedIds(state)).toEqual({ '/work/0': FALLBACK });
   });
 
   it('stops at the trust guard in Restricted Mode, before any pick', async () => {

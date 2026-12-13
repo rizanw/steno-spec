@@ -13,13 +13,15 @@ a new terminal, or the clipboard for anything else.
 The picker lists only the agents `.steno/config.yaml` records under `agents:` (the ones `steno init --agent` set up)
 that are installed in this editor or on `PATH`, then the clipboard. When none of them is, it offers the clipboard
 alone and its placeholder says which `steno init --agent` keys you can add, naming only agents found on this
-machine; that clipboard pick is not remembered, so the picker comes back once you set up an agent. Before the
+machine. That clipboard pick is remembered only until the picker would offer an agent, so the picker comes back
+once you set up one. A clipboard you pick while agents are listed stays. Before the
 folder's project has loaded, or when its config has no `agents:` list, the picker lists every agent found.
 
 The extension remembers the agent per project folder: picking one in one folder of a multi-root workspace leaves
 the others as they were, and a folder with no pick of its own uses the agent an earlier version saved for the
-whole workspace. A saved agent that the folder's config no longer records, or that is no longer installed, is
-dropped, and the next hand-off asks again. The status bar shows the agent of the project folder your active editor is in, or of the only project
+whole workspace. A clipboard saved that way counts as the only choice, so it is used only until the picker would offer an agent.
+A saved agent that the folder's config no longer records, or that is no longer installed, is dropped, and the next
+hand-off asks again. The status bar shows the agent of the project folder your active editor is in, or of the only project
 folder; with several and no editor in one, it reads **choose agent**, and clicking it asks which folder first.
 
 Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=rzndwb.steno-vscode), or from

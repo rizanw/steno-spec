@@ -7,7 +7,7 @@ import {
 } from './vscode-stub.js';
 import { cmdLine } from '@steno/core/host';
 import { ADAPTERS, type Probe } from '../src/agents.js';
-import { AGENT_KEY, AGENTS_KEY, Chooser } from '../src/chooser.js';
+import { AGENT_KEY, AGENTS_KEY, Chooser, FALLBACK } from '../src/chooser.js';
 import {
   PHASE_COMMANDS, REVIEW_COMMAND, RUN_NEXT_COMMAND, RUN_TASK_COMMAND, STEER_COMMAND, WRITE_COMMAND,
   dirtyFor, handOff, registerHandoffs, terminalOptions, type Deps,
@@ -207,13 +207,20 @@ describe('handOff', () => {
       expect(recorded.terminals).toHaveLength(1);
     });
 
-    it('copies but saves nothing when the clipboard was the only agent offered, so the picker comes back', async () => {
+    it('copies and remembers the clipboard offered alone, and asks again once a recorded agent is installed', async () => {
       const d = deps(undefined);
       answers.pick = 'Copy to clipboard';
       await handOff(d, server(APP, tree({ agents: ['gemini'] })), RUN);
       expect(recorded.picks.map(p => p.labels)).toEqual([['Copy to clipboard']]);
       expect(recorded.clipboard).toEqual(['/steno-run T1 auth']);
-      expect(savedPerFolder(d)).toBeUndefined();
+      expect(savedPerFolder(d)).toEqual({ [APP.uri.toString()]: FALLBACK });
+      await handOff(d, server(APP, tree({ agents: ['gemini'] })), RUN);
+      expect(recorded.picks).toHaveLength(1);
+      expect(recorded.clipboard).toHaveLength(2);
+      answers.pick = 'Codex CLI (terminal)';
+      await handOff(d, server(APP, tree({ agents: ['codex'] })), RUN);
+      expect(recorded.picks).toHaveLength(2);
+      expect(savedPerFolder(d)).toEqual({ [APP.uri.toString()]: 'codex' });
     });
 
     it('uses the saved agent without asking', async () => {

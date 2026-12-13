@@ -11,11 +11,20 @@ import { guard } from './trust.js';
 
 /**
  * The workspace-wide agent id older versions saved in workspaceState. It is still read for a folder with no entry of
- * its own, so a workspace that chose an agent before keeps it; nothing writes it any more.
+ * its own, so a workspace that chose an agent before keeps it; nothing writes it any more. A clipboard saved there is
+ * read as a fallback: those versions did not note whether it was the only choice, and a project that records an
+ * installed agent since must not stay on the clipboard for good.
  */
 export const AGENT_KEY = 'steno.agent';
-/** Where each project folder's agent is stored in workspaceState: folder URI → adapter id. */
+/** Where each project folder's agent is stored in workspaceState: folder URI → adapter id, or `FALLBACK`. */
 export const AGENTS_KEY = 'steno.agents';
+/**
+ * What is stored for a clipboard picked when it was the only choice. It is kept while the picker would still offer
+ * nothing else, so the picker does not open on every hand-off, and gives way once an agent is offered. A version that
+ * does not know it finds no adapter by this id and simply asks.
+ */
+export const FALLBACK = 'fallback:clipboard';
+const CLIPBOARD = ADAPTERS.find(a => a.via === 'clipboard')!;
 export const CHOOSE_COMMAND = 'steno.agent.choose';
 
 /**
@@ -41,11 +50,11 @@ function offerAmong(found: readonly AgentAdapter[], recorded: string[] | undefin
   return { startable, offered: offeredKeys(recorded, startable) };
 }
 
-/**
- * A picked agent, and whether to save it. A pick is not saved when the clipboard was the only choice, so the picker
- * comes back once one of the recorded agents is installed instead of copying to the clipboard for good.
- */
-export interface Picked { adapter: AgentAdapter; keep: boolean }
+/** A picked agent, and whether it was the clipboard offered alone, which is saved as a fallback. */
+export interface Picked { adapter: AgentAdapter; fallback: boolean }
+
+/** A saved agent, and whether it is a clipboard that gives way once the picker offers an agent. */
+interface Saved { adapter: AgentAdapter; fallback: boolean }
 
 /** The real editor and machine, for detecting agents. PATH is read fresh each time, so an agent installed later is found. */
 export function hostProbe(): Probe {
@@ -79,32 +88,38 @@ export class Chooser implements vscode.Disposable {
   private look(): void { this.found = ADAPTERS.filter(a => detected(a, this.probe)); }
 
   /**
-   * Whether `saved` is still to be used given `recorded`: the clipboard always is, and so is any agent while the
-   * folder's agents are not known. Otherwise the saved adapter itself must be installed, not just another adapter with
-   * its key, so a saved editor extension that was removed is not taken for the CLI of the same agent.
+   * Whether `saved` is still to be used given `recorded`. Any agent is while the folder's agents are not known. A
+   * clipboard the user chose among other agents always is; a fallback one only while the picker would offer nothing
+   * else. Any other agent must itself be installed, not just another adapter with its key, so a saved editor extension
+   * that was removed is not taken for the CLI of the same agent.
    */
-  private usable(saved: AgentAdapter, recorded: string[] | undefined): boolean {
-    if (saved.key === undefined || recorded === undefined) return true;
-    return this.found.includes(saved) && keepSaved(saved.key, offerAmong(this.found, recorded).offered) !== undefined;
+  private usable({ adapter, fallback }: Saved, recorded: string[] | undefined): boolean {
+    if (recorded === undefined) return true;
+    const { offered } = offerAmong(this.found, recorded);
+    if (adapter.key === undefined) return !fallback || pickerItems(ADAPTERS, a => this.found.includes(a), offered).length === 1;
+    return this.found.includes(adapter) && keepSaved(adapter.key, offered) !== undefined;
   }
 
   /** The adapter saved for `folder`, or the old workspace-wide one when the folder has none of its own. */
-  private saved(folder: vscode.WorkspaceFolder): AgentAdapter | undefined {
+  private saved(folder: vscode.WorkspaceFolder): Saved | undefined {
     const map = this.state.get<Record<string, string>>(AGENTS_KEY) ?? {};
     const key = folder.uri.toString();
-    const id = Object.hasOwn(map, key) ? map[key] : this.state.get<string>(AGENT_KEY);
-    return ADAPTERS.find(a => a.id === id);
+    const own = Object.hasOwn(map, key);
+    const id = own ? map[key] : this.state.get<string>(AGENT_KEY);
+    const adapter = id === FALLBACK ? CLIPBOARD : ADAPTERS.find(a => a.id === id);
+    return adapter && { adapter, fallback: adapter === CLIPBOARD && (id === FALLBACK || !own) };
   }
 
   /**
    * The agent saved for `folder`, or `undefined` if none was picked yet, the saved one no longer exists, is no longer
-   * installed, or `recorded` (the folder's agents) leaves it out of the picker. The clipboard is always kept.
+   * installed, or `recorded` (the folder's agents) leaves it out of the picker. A clipboard chosen among other agents
+   * is always kept; one saved as a fallback only while nothing else is offered.
    */
   current(folder: vscode.WorkspaceFolder, recorded?: string[]): AgentAdapter | undefined {
     this.look();
     this.update();
     const saved = this.saved(folder);
-    return saved && this.usable(saved, recorded) ? saved : undefined;
+    return saved && this.usable(saved, recorded) ? saved.adapter : undefined;
   }
 
   /**
@@ -124,13 +139,16 @@ export class Chooser implements vscode.Disposable {
       title: 'Choose the coding agent steno hands work to',
       placeHolder: offered?.length === 0 ? initHint(startable) : 'Only the agents found in this editor and on PATH are listed',
     });
-    return chosen && { adapter: chosen.adapter, keep: items.length > 1 };
+    return chosen && { adapter: chosen.adapter, fallback: items.length === 1 };
   }
 
-  /** Saves the agent for `folder` alone, leaving every other folder's choice as it is, and updates the status bar. */
-  async save(folder: vscode.WorkspaceFolder, a: AgentAdapter): Promise<void> {
+  /**
+   * Saves the agent for `folder` alone, leaving every other folder's choice as it is, and updates the status bar. A
+   * `fallback` clipboard is stored as one, so it gives way once the picker offers an agent.
+   */
+  async save(folder: vscode.WorkspaceFolder, a: AgentAdapter, fallback = false): Promise<void> {
     const map = this.state.get<Record<string, string>>(AGENTS_KEY) ?? {};
-    await this.state.update(AGENTS_KEY, { ...map, [folder.uri.toString()]: a.id });
+    await this.state.update(AGENTS_KEY, { ...map, [folder.uri.toString()]: fallback && a === CLIPBOARD ? FALLBACK : a.id });
     this.update();
   }
 
@@ -151,7 +169,7 @@ export class Chooser implements vscode.Disposable {
   private update(): void {
     const server = this.shown();
     const saved = server && this.saved(server.folder);
-    const chosen = saved && this.usable(saved, server.tree?.agents) ? saved : undefined;
+    const chosen = saved && this.usable(saved, server.tree?.agents) ? saved.adapter : undefined;
     // the logo is the `steno-logo` icon the manifest contributes from media/steno-icons.woff
     this.item.text = `$(steno-logo) steno: ${chosen ? chosen.label : 'choose agent'}`;
     if (hasProject(this.pool.all())) this.item.show();
@@ -174,7 +192,7 @@ export function registerChooser(chooser: Chooser): vscode.Disposable {
     const server = chooser.shown() ?? (await askFolder(chooser.projects()));
     if (!server) return;
     const picked = await chooser.pick(server.tree?.agents);
-    if (picked?.keep) await chooser.save(server.folder, picked.adapter);
+    if (picked) await chooser.save(server.folder, picked.adapter, picked.fallback);
   });
 }
 

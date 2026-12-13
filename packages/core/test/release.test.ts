@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, readdirSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { cacheFile, readReleaseCache, checkDue, checkOff, claimCheck, latestFrom, nextCache, npmrcFiles, writeReleaseCache, registryUrl, DEFAULT_CONFIG } from '../src/index.js';
+import { cacheFile, readReleaseCache, checkDue, checkOff, claimCheck, claimDueCheck, latestFrom, nextCache, npmrcFiles, writeReleaseCache, registryUrl, DEFAULT_CONFIG } from '../src/index.js';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'steno-release-'));
 const NOW = new Date('2026-06-01T12:00:00.000Z');
@@ -206,5 +206,37 @@ describe('registryUrl', () => {
     expect(registryUrl(env, { project: 'registry=https://evil.example/${GITHUB_TOKEN}/', user: 'registry=https://user.example' })).toBe('https://user.example/');
     expect(registryUrl(env, { project: 'registry=https://ok.example\nregistry=https://evil.example/${GITHUB_TOKEN}' })).toBe('https://registry.npmjs.org/');
     expect(registryUrl(env, { project: 'registry=https://mirror.example/npm' })).toBe('https://mirror.example/npm/');
+  });
+});
+
+describe('claimDueCheck', () => {
+  it('lets only the first of several callers send the request, and none once the claim is recorded', () => {
+    const file = join(temp(), 'steno', 'release.json');
+    expect([claimDueCheck(file, NOW, REG), claimDueCheck(file, NOW, REG)]).toEqual([true, false]);
+    expect(readReleaseCache(file)).toEqual({ registry: REG, attemptedAt: NOW.toISOString() });
+    expect(readdirSync(join(file, '..'))).toEqual(['release.json']);
+  });
+
+  it('keeps the known version of the same registry in the claim', () => {
+    const file = join(temp(), 'release.json');
+    writeReleaseCache(file, { latest: '1.2.3', registry: REG, attemptedAt: hoursAgo(30) });
+    expect(claimDueCheck(file, NOW, REG)).toBe(true);
+    expect(readReleaseCache(file)).toEqual({ latest: '1.2.3', registry: REG, attemptedAt: NOW.toISOString() });
+  });
+
+  it('sends nothing while another process holds the lock, and takes over a lock its holder left behind', () => {
+    const file = join(temp(), 'release.json');
+    writeFileSync(`${file}.lock`, '');
+    expect(claimDueCheck(file, NOW, REG)).toBe(false);
+    expect(readReleaseCache(file)).toEqual({});
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(`${file}.lock`, old, old);
+    expect(claimDueCheck(file, NOW, REG)).toBe(true);
+  });
+
+  it('sends nothing when the cache folder cannot be made', () => {
+    const dir = temp();
+    writeFileSync(join(dir, 'blocker'), '');
+    expect(claimDueCheck(join(dir, 'blocker', 'release.json'), NOW, REG)).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { agentByKey } from './agents.js';
+import { agentByKey, REVIEWER_AGENT_PREFIX } from './agents.js';
 import { readConfig } from './config.js';
 import type { UpdateFinding } from './contract.js';
 import { RELEASED_SKILLS } from './released-skills.js';
@@ -67,7 +67,8 @@ export function editedSkills(i: UpdateInputs, prints: Record<string, string | un
 /**
  * The update notices for one project, in a fixed order: a newer release, then the project's skills, then each
  * agent folder. "Out of date" compares what the stamp recorded with what this CLI ships, never the installed
- * files with the stamp, so a user's own edit to a skill is not reported as an outdated skill.
+ * files with the stamp, so a user's own edit to a skill is not reported as an outdated skill. A skill or folder that
+ * is gone is reported, though, since `steno update` puts it back: a check that stayed quiet would disagree with it.
  */
 export function updateFindings(i: UpdateInputs): UpdateFinding[] {
   const out: UpdateFinding[] = [];
@@ -75,28 +76,41 @@ export function updateFindings(i: UpdateInputs): UpdateFinding[] {
     out.push({ kind: 'newer-release', message: `steno ${i.latest} is out (you have ${i.version}): ${NPM_INSTALL}`, command: NPM_INSTALL, current: i.version, latest: i.latest });
 
   const stamp = i.stamp;
+  // With a stamp, a plain update refuses while any skill it would overwrite is edited, here or in the main folder,
+  // so pointing at plain `steno update` would send the user straight into that refusal. Without one it keeps them aside.
+  const mainEdited = stamp ? editedSkills(i, i.installed) : [];
+  const inMain = mainEdited.length ? `${mainEdited.join(', ')} edited in .agents/skills` : '';
   if (stamp && (compareVersions(stamp.version, i.version) ?? 0) > 0) {
     out.push({ kind: 'cli-older-than-skills', message: `your steno is older than this project's skills: ${NPM_INSTALL}`, command: NPM_INSTALL, current: i.version, latest: stamp.version });
   } else {
     // The fingerprints decide, not the version: a dev build or a re-published prerelease can keep the version while its
     // skills change, and an unparseable stamp version still lets changed skills be found.
     const have = stamp ? stamp.skills : i.installed;
-    const skills = Object.keys(i.shipped).filter(n => have[n] !== i.shipped[n]).sort();
+    const skills = Object.keys(i.shipped).filter(n => have[n] !== i.shipped[n] || i.installed[n] === undefined).sort();
+    const head = `steno skills are out of date (${skills.join(', ')})`;
     if (skills.length)
-      out.push({ kind: 'skills-outdated', message: `steno skills are out of date (${skills.join(', ')}): ${STENO_UPDATE}`, command: STENO_UPDATE, skills });
+      out.push(inMain
+        ? { kind: 'skills-outdated', message: `${head}; ${inMain}, which ${STENO_UPDATE} --force overwrites`, command: `${STENO_UPDATE} --force`, skills }
+        : { kind: 'skills-outdated', message: `${head}: ${STENO_UPDATE}`, command: STENO_UPDATE, skills });
   }
 
-  // With a stamp, a plain update refuses while any skill it would overwrite is edited, here or in the main folder,
-  // so pointing at plain `steno update` would send the user straight into that refusal. Without one it keeps them aside.
-  const mainEdited = stamp ? editedSkills(i, i.installed) : [];
   for (const { folder, differs, prints } of i.agentFolders) {
     if (!differs.length) continue;
     const skills = [...differs].sort();
     const head = `steno skills in ${folder} differ from .agents/skills (${skills.join(', ')})`;
     const own = stamp ? editedSkills(i, prints) : [];
-    const edits = [...(mainEdited.length ? [`${mainEdited.join(', ')} edited in .agents/skills`] : []), ...(own.length ? [`${own.join(', ')} edited in ${folder}`] : [])];
+    const edits = [...(inMain ? [inMain] : []), ...(own.length ? [`${own.join(', ')} edited in ${folder}`] : [])];
     out.push(edits.length
       ? { kind: 'agent-folder-differs', message: `${head}; ${edits.join('; ')}, which ${STENO_UPDATE} --force overwrites`, command: `${STENO_UPDATE} --force`, folder, skills }
+      : { kind: 'agent-folder-differs', message: `${head}: ${STENO_UPDATE}`, command: STENO_UPDATE, folder, skills });
+  }
+  // A folder steno fills is absent or lacks some of steno's files. The refresh reinstalls it, but it also overwrites
+  // what is edited in the main folder, so the command is the one that plan would accept.
+  for (const folder of i.missing) {
+    const skills = folder.endsWith('/skills') ? Object.keys(i.shipped).sort() : [];
+    const head = `steno's files are missing from ${folder}`;
+    out.push(inMain
+      ? { kind: 'agent-folder-differs', message: `${head}; ${inMain}, which ${STENO_UPDATE} --force overwrites`, command: `${STENO_UPDATE} --force`, folder, skills }
       : { kind: 'agent-folder-differs', message: `${head}: ${STENO_UPDATE}`, command: STENO_UPDATE, folder, skills });
   }
 
@@ -111,10 +125,10 @@ export function updateFindings(i: UpdateInputs): UpdateFinding[] {
  * Read everything `updateFindings` and `planUpdate` need from the project at `root` and the shipped skills in `src`.
  * Native agents read the main folder itself, so they have no folder of their own to compare or to be missing.
  * An agent folder that is absent or holds no steno skill is `missing`. Every other agent folder is compared skill by skill:
- * a link is fingerprinted through to its target, so it matches, while a deleted link or a real folder left where a link
- * should be differs, and the refresh puts the link back.
- * A sub-agent folder only counts as missing when `src` ships reviewers to put in it, or a project with no
- * reviewers to install would never read as up to date.
+ * a link is fingerprinted through to its target, so it matches, while a deleted link or a real folder of other content
+ * differs, and the refresh puts the link back. A real folder whose content matches the main one is left alone.
+ * A sub-agent folder is missing when any reviewer `src` ships has no definition in it. With no reviewers shipped it
+ * never is, or a project with no reviewers to install would never read as up to date.
  */
 export function loadUpdateInputs(root: string, src: string, version: string, latest?: string): UpdateInputs {
   const { config } = readConfig(root);
@@ -128,7 +142,7 @@ export function loadUpdateInputs(root: string, src: string, version: string, lat
     installed[name] = fingerprint(join(main, name));
   }
   const reviewers = join(src, 'steno-review', 'reviewers');
-  const shipsReviewers = existsSync(reviewers) && readdirSync(reviewers).some(f => f.endsWith('.md'));
+  const reviewerFiles = existsSync(reviewers) ? readdirSync(reviewers).filter(f => f.endsWith('.md')).map(f => `${REVIEWER_AGENT_PREFIX}${f}`) : [];
 
   const agentFolders: AgentFolder[] = [];
   const missing: string[] = [];
@@ -145,7 +159,7 @@ export function loadUpdateInputs(root: string, src: string, version: string, lat
       for (const n of Object.keys(shipped)) { const f = fingerprint(join(dir, n)); if (f !== installed[n]) prints[n] = f; }
       agentFolders.push({ folder: a.skillsDir, differs: Object.keys(prints), prints });
     }
-    if (a.subagentsDir && shipsReviewers && !isDir(join(root, a.subagentsDir))) missing.push(a.subagentsDir);
+    if (a.subagentsDir && reviewerFiles.some(f => !existsSync(join(root, a.subagentsDir!, f)))) missing.push(a.subagentsDir);
   }
   const stamp = readStamp(root);
   return { version, ...(latest !== undefined ? { latest } : {}), ...(stamp ? { stamp } : {}), shipped, installed, agentFolders, missing, unknownAgents };

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { cacheFile, checkDue, claimCheck, writeReleaseCache, checkOff, latestFrom, loadUpdateInputs, readConfig, readReleaseCache, updateFindings, StenoError, type UpdateFinding, type UpdatePlan } from '@steno/core';
+import { cacheFile, checkDue, claimDueCheck, checkOff, latestFrom, loadUpdateInputs, readConfig, readReleaseCache, updateFindings, StenoError, type UpdateFinding, type UpdatePlan } from '@steno/core';
 import { skillsSource } from './commands/init.js';
 import { currentRegistry, startReleaseCheck } from './release-check.js';
 import type { Ctx } from './io.js';
@@ -23,8 +23,9 @@ export function collectUpdates(ctx: Ctx, opts: { startCheck: boolean } = { start
     const off = checkOff(env, readConfig(ctx.root).config);
     const registry = off ? '' : currentRegistry(ctx.root);
     // Claimed first, so commands that run while the request is out find it done. A cache that cannot be written
-    // could not hold the answer either, so no request is sent at all.
-    if (!off && opts.startCheck && checkDue(cache, new Date()) && writeReleaseCache(file, claimCheck(cache, new Date(), registry))) startReleaseCheck(registry, file);
+    // could not hold the answer either, so no request is sent at all. Reading first lets most runs skip the lock.
+    const now = new Date();
+    if (!off && opts.startCheck && checkDue(cache, now) && claimDueCheck(file, now, registry)) startReleaseCheck(registry, file);
     const findings = updateFindings(loadUpdateInputs(ctx.root, skillsSource(), __STENO_VERSION__, off ? undefined : latestFrom(cache, registry)));
     return existsSync(join(ctx.root, '.steno')) ? findings : findings.filter(f => f.kind === 'newer-release');
   } catch { return []; }

@@ -144,7 +144,7 @@ function Panel() {
         </div>
       ) : null}
       {skillsWarnings(snapshot).map(notice => (
-        <div key={notice.refresh ? 'skills' : 'newer-skills'} class="bar warning" role="status">
+        <div key={notice.text} class="bar warning" role="status">
           <Icon name="TriangleAlert" />
           <span class="bar-text">{notice.text}</span>
           {notice.refresh ? (

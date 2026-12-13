@@ -119,6 +119,16 @@ describe('steno CLI', () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
+  it('update points at the config, not at steno init, when .steno/config.yaml cannot be read', () => {
+    const { dir, steno } = project();
+    mkdirSync(join(dir, '.steno'));
+    writeFileSync(join(dir, '.steno', 'config.yaml'), 'agents: [\n');
+    const r = steno('update', '--json');
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.out)).toMatchObject({ code: 'not-set-up', reason: expect.any(String) });
+    expect(JSON.parse(r.out).message).toMatch(/fix \.steno\/config\.yaml$/);
+  });
+
   it('update refuses skills from a newer steno with code failed and reason cli-older, and --force exits 0', () => {
     const { dir, steno } = project();
     steno('init');

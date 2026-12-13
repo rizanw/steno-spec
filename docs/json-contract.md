@@ -211,7 +211,7 @@ What `steno update` did. A refusal is a [StructuredError](#structurederror) with
 | `updated` | `string[]` | The skill folders whose content changed. Empty with `--check` and when up to date. |
 | `upToDate?` | `true` | Nothing needed installing. |
 | `copiedFallback?` | `true` | Symlinks were refused, so agent folders were copied instead. |
-| `backedUp?` | `string[]` | Where edited skills were copied before being overwritten, under `.steno/skills-backup/`. Only a project with no stamp gets this; with a stamp, edits are refused instead. |
+| `backedUp?` | `string[]` | Where edited skills were copied before being overwritten, under `.steno/skills-backup/`. Only a project with no stamp gets this, with or without `--force`; with a stamp, edits are refused instead. |
 | `updates` | `UpdateFinding[]` | What is still out of date after the update, or with `--check`, what is out of date now. |
 
 ### UpdateFinding
@@ -222,11 +222,11 @@ One thing that is out of date, and the single command that fixes it.
 |---|---|---|
 | `kind` | `"newer-release" \| "skills-outdated" \| "cli-older-than-skills" \| "agent-folder-differs" \| "unknown-agent"` | |
 | `message` | `string` | One line for a person, ending with the command. |
-| `command` | `string` | `npm install -g steno-spec`, `steno update`, or `steno update --force` for an agent folder that differs while a skill was edited in it or in `.agents/skills`. |
+| `command` | `string` | `npm install -g steno-spec`, `steno update`, or `steno update --force` for an agent folder that differs or is missing while a skill was edited in it or in `.agents/skills`. |
 | `current?` | `string` | Version kinds: the running steno version. |
 | `latest?` | `string` | `newer-release`: the published version. `cli-older-than-skills`: the version that installed the skills. |
-| `skills?` | `string[]` | Skills kinds: the skill folders that differ. |
-| `folder?` | `string` | `agent-folder-differs`: the agent's skills folder. |
+| `skills?` | `string[]` | Skills kinds: the skill folders that differ or are missing. Empty for a missing reviewer folder. |
+| `folder?` | `string` | `agent-folder-differs`: the agent's skills folder, or its reviewer folder such as `.claude/agents` when a definition is missing from it. |
 | `agents?` | `string[]` | `unknown-agent`: the agent keys in `.steno/config.yaml` this steno does not know, which get no skills. |
 
 ## Error codes

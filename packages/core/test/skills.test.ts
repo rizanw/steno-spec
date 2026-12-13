@@ -225,7 +225,7 @@ describe('planUpdate', () => {
   it('refuses with one diagnostic per skill edited since the stamp, and overwrites them when forced', () => {
     const i = inputs({ installed: { 'steno-run': 'mine', 'steno-spec': 's1' } });
     expect(planUpdate(i, NO)).toEqual(edited('.agents/skills/steno-run'));
-    expect(planUpdate(i, FORCE)).toEqual(INSTALL);
+    expect(planUpdate(i, FORCE)).toEqual({ ...INSTALL, overwritten: ['.agents/skills/steno-run'] });
   });
 
   it('does not count a missing skill folder or a skill absent from the stamp as edited', () => {
@@ -236,7 +236,7 @@ describe('planUpdate', () => {
   it('refuses a skill edited in a copied agent folder, naming that folder, and overwrites it when forced', () => {
     const i = inputs({ agentFolders: [{ folder: '.cursor/skills', differs: ['steno-run', 'steno-spec'], prints: { 'steno-run': 'mine', 'steno-spec': 's1' } }] });
     expect(planUpdate(i, NO)).toEqual(edited('.cursor/skills/steno-run'));
-    expect(planUpdate(i, FORCE)).toEqual(INSTALL);
+    expect(planUpdate(i, FORCE)).toEqual({ ...INSTALL, overwritten: ['.cursor/skills/steno-run'] });
   });
 
   it('lets a copied agent folder holding an older steno copy, or none, be overwritten', () => {
@@ -244,13 +244,13 @@ describe('planUpdate', () => {
     expect(planUpdate(inputs({ agentFolders: [{ folder: '.cursor/skills', differs: ['steno-run', 'steno-spec'], prints }] }), NO)).toEqual(INSTALL);
   });
 
-  it('without a stamp, overwrites a released version and keeps aside any skill no steno release shipped', () => {
+  it('without a stamp, overwrites a released version and keeps aside any skill no steno release shipped, forced or not', () => {
     const i = inputs({
       stamp: undefined, installed: { 'steno-run': released, 'steno-spec': 'mine' },
       agentFolders: [{ folder: '.cursor/skills', differs: ['steno-run'], prints: { 'steno-run': 'mine too' } }],
     });
     expect(planUpdate(i, NO)).toEqual({ install: true, backup: ['.agents/skills/steno-spec', '.cursor/skills/steno-run'] });
-    expect(planUpdate(i, FORCE)).toEqual(INSTALL);
+    expect(planUpdate(i, FORCE)).toEqual({ install: true, backup: ['.agents/skills/steno-spec', '.cursor/skills/steno-run'] });
   });
 });
 

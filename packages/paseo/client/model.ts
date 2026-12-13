@@ -63,7 +63,7 @@ export function needsMore(row: Row, expands: boolean): boolean {
 }
 
 /** The warning bars about the project's skills, in core's words with Paseo's store; one may offer Refresh Skills. */
-export const skillsWarnings = (snapshot: PanelSnapshot): SkillsNotice[] => skillsNotices(snapshot.updates, 'paseo');
+export const skillsWarnings = (snapshot: PanelSnapshot): SkillsNotice[] => skillsNotices(snapshot.updates, 'paseo', snapshot.agentSteno.bundled);
 
 /** Both headers start open, so a first look shows every spec and steering file without a tap. */
 export const DEFAULT_EXPANDED = ['specs', 'steering'];

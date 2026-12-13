@@ -21,7 +21,8 @@ export function register(program: Command): void {
       const root = ctx.root;
       const { config, unreadable } = readConfig(root);
       if (!existsSync(join(root, '.steno')) || unreadable !== undefined)
-        throw new StenoError('not-set-up', `${root} is not set up${unreadable ? ` (${unreadable})` : ''}; run steno init`, unreadable ? { reason: unreadable } : {});
+        // `steno init` keeps an existing config as it is, so it cannot be the way out of a broken one.
+        throw new StenoError('not-set-up', unreadable ? `${root} is not set up (${unreadable}); fix .steno/config.yaml` : `${root} is not set up; run steno init`, unreadable ? { reason: unreadable } : {});
 
       if (opts.check) {
         const updates = collectUpdates(ctx, { startCheck: false });
@@ -48,6 +49,7 @@ export function register(program: Command): void {
         text = [
           updated.length ? `updated ${updated.join(', ')}` : 'reinstalled the skills',
           ...(backedUp.length ? [`kept your edited copies first: ${backedUp.join(', ')}`] : []),
+          ...(plan.overwritten?.length ? [`overwrote your edits in ${plan.overwritten.join(', ')}`] : []),
           ...(r.copiedFallback ? ['symlinks are not allowed here, so the agent folders were copied instead'] : []),
         ].join('\n');
       }

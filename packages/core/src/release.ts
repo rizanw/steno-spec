@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, win32 } from 'node:path';
 import type { Config } from './config.js';
 
@@ -68,13 +68,53 @@ export function nextCache(prev: ReleaseCache, answer: ReleaseAnswer, now: Date, 
   return latest === undefined ? { registry, attemptedAt } : { latest, registry, attemptedAt };
 }
 
-/** Runs in the background after a command has answered, so a read-only or full disk must not surface as an error. Says whether the file was written. */
+/**
+ * Runs in the background after a command has answered, so a read-only or full disk must not surface as an error. Says
+ * whether the file was written. It is written aside and renamed into place: a command reading a half-written file
+ * would take it as empty, find the check due and send a second request.
+ */
 export function writeReleaseCache(file: string, cache: ReleaseCache): boolean {
+  const tmp = `${file}.${process.pid}.tmp`;
   try {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(cache) + '\n');
+    writeFileSync(tmp, JSON.stringify(cache) + '\n');
+    renameSync(tmp, file);
     return true;
-  } catch { return false; /* the next due check tries again */ }
+  } catch {
+    try { rmSync(tmp, { force: true }); } catch { /* never written */ }
+    return false; /* the next due check tries again */
+  }
+}
+
+/** Longer than any read and write of the cache takes, so an older lock was left by a process that died holding it. */
+const STALE_LOCK_MS = 10_000;
+
+/**
+ * Record an attempt on `registry` when a check is due, and say whether this caller should send the request. Commands
+ * started at the same moment would each read the cache, find the check due and send one, so the read and the write
+ * happen under a lock file only one process can create. The lock is held for that moment only, never while the
+ * request is out: the claim in the cache is what holds later commands back.
+ */
+export function claimDueCheck(file: string, now: Date, registry: string): boolean {
+  const lock = `${file}.lock`;
+  try { mkdirSync(dirname(file), { recursive: true }); } catch { return false; }
+  for (let tries = 0; tries < 2; tries++) {
+    let fd: number;
+    try { fd = openSync(lock, 'wx'); } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') return false;
+      try {
+        if (Date.now() - statSync(lock).mtimeMs <= STALE_LOCK_MS) return false;
+        rmSync(lock, { force: true });
+      } catch { /* just released, so try again */ }
+      continue;
+    }
+    try {
+      closeSync(fd);
+      const cache = readReleaseCache(file);
+      return checkDue(cache, now) && writeReleaseCache(file, claimCheck(cache, now, registry));
+    } finally { rmSync(lock, { force: true }); }
+  }
+  return false;
 }
 
 /**

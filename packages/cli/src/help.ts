@@ -101,7 +101,7 @@ linking or copying each agent's folder the way it is installed now. AGENTS.md an
 steering do not change; it only ever adds the backup described below under .steno/.
 
 Refuses, changing no file, when:
-  the project is not set up         run steno init first
+  the project is not set up         run steno init first, or fix .steno/config.yaml if it cannot be read
   this steno is older than the one that installed the skills
                                     npm install -g steno-spec, or --force to install the older skills
   a skill was edited since steno installed it, in .agents/skills or in an agent's copied folder
@@ -111,7 +111,8 @@ With no .steno-stamp (a project set up by steno 0.2.0 or earlier), a skill that 
 steno is copied to .steno/skills-backup/ first instead, and the output names each copy.
 An agent in .steno/config.yaml that this steno does not know gets no skills, and is reported.
 
---force also reinstalls everything when it is up to date, restoring edited reviewer definitions.
+--force also reinstalls everything when it is up to date, restoring edited reviewer definitions,
+and names each edited skill it overwrites.
 --check only reports what is out of date: it writes nothing, not even the release cache, and never
 asks the registry.
 `;

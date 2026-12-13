@@ -33,7 +33,7 @@ describe("the warning about the agents' steno", () => {
   it('names the exact version to install, whatever is wrong', () => {
     expect(agentStenoWarning({ found: false, matches: false, bundled })).toBe(`Your coding agents have no steno command. This plugin bundles 0.1.3. Install it: ${install}`);
     expect(agentStenoWarning({ found: true, protocol: 1, version: '0.1.1', matches: false, bundled })).toContain(`is 0.1.1, older than this plugin's 0.1.3. Install the current one: ${install}`);
-    expect(agentStenoWarning({ found: true, protocol: 2, version: '0.9.0', matches: false, bundled })).toContain(`, 0.9.0, speaks protocol 2, not this plugin's 0.1.3. Install the current one: ${install}`);
+    expect(agentStenoWarning({ found: true, protocol: 2, version: '0.9.0', matches: false, bundled })).toContain(`, 0.9.0, speaks protocol 2, not protocol 1 like this plugin (0.1.3). Install the current one: ${install}`);
     expect(agentStenoWarning({ found: true, matches: false, bundled })).toContain('an unknown protocol');
   });
 });

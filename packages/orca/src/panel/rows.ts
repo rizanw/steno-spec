@@ -185,4 +185,4 @@ export const sendsForm = (key: string, field: { tagName: string; type?: string }
 export const agentLine = (defaultAgent: string | undefined): string => (defaultAgent ? `Agent: ${defaultAgent}` : 'Agent: asks each time');
 
 /** The warning bars about the worktree's skills, in core's words with Orca's store; one may offer Refresh skills. */
-export const skillsWarnings = (snapshot: Snapshot): SkillsNotice[] => skillsNotices(snapshot.updates, 'orca');
+export const skillsWarnings = (snapshot: Snapshot): SkillsNotice[] => skillsNotices(snapshot.updates, 'orca', snapshot.agentSteno.bundled);

@@ -74,6 +74,16 @@ describe('skills notices', () => {
     ]);
   });
 
+  it('offers no refresh when any finding needs --force, since the refresh would be refused, and names the pinned command', () => {
+    const outdated: UpdateFinding = { kind: 'skills-outdated', message: 'm', command: 'steno update', skills: ['steno-spec'] };
+    const edited: UpdateFinding = { kind: 'agent-folder-differs', message: 'm', command: 'steno update --force', folder: '.cursor/skills', skills: ['steno-run'] };
+    expect(skillsNotices([outdated, edited], 'orca', '0.3.0')).toEqual([{
+      text: "steno skills in this project differ from this plugin's (steno-run, steno-spec), and some were edited since steno installed them, so a refresh would be refused. Run `npx steno-spec@0.3.0 update --force` to overwrite them with this plugin's skills.",
+      refresh: false,
+    }]);
+    expect(skillsNotices([edited], 'vscode')[0].text).toContain('Run `steno update --force` to overwrite them.');
+  });
+
   it('sends each plugin to its own store when the skills come from a newer steno, with no refresh', () => {
     const newer: UpdateFinding = { kind: 'cli-older-than-skills', message: 'm', command: 'c', current: '0.2.0', latest: '0.3.0' };
     expect(skillsNotices([newer], 'vscode')).toEqual([
@@ -132,7 +142,7 @@ describe('agentStenoWarning', () => {
     expect(agentStenoWarning({ found: true, protocol: 1, version: '0.1.4', matches: false, bundled }, 'orca'))
       .toBe(`The steno your coding agents run is 0.1.4, older than this plugin's 0.2.0. Install the current one: ${install}`);
     expect(agentStenoWarning({ found: true, protocol: 2, version: '0.9.0', matches: false, bundled }, 'paseo'))
-      .toBe(`The steno your coding agents run, 0.9.0, speaks protocol 2, not this plugin's 0.2.0. Install the current one: ${install}`);
+      .toBe(`The steno your coding agents run, 0.9.0, speaks protocol 2, not protocol 1 like this plugin (0.2.0). Install the current one: ${install}`);
     expect(agentStenoWarning({ found: true, matches: false, bundled }, 'orca')).toContain('speaks an unknown protocol');
   });
 

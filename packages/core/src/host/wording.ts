@@ -1,6 +1,6 @@
 // What a host says around reopening, about its skills and about the agents' `steno`, so every host uses the same
 // words. Reopening undoes a step the user took on purpose, which is why it asks first and says what is kept.
-import type { StructuredError, UpdateFinding } from '../contract.js';
+import { PROTOCOL_VERSION, type StructuredError, type UpdateFinding } from '../contract.js';
 import { atLeast } from './version.js';
 
 /** A task of a spec, or the whole spec when `task` is absent. */
@@ -36,12 +36,18 @@ export function newerSkillsNotice(plugin: PluginHost): string {
   return `This project's skills come from a newer steno. Update the steno ${kind} from ${store}.`;
 }
 
+/** The command that overwrites edited skills, pinned to `bundled` when the plugin knows it; see `refreshRefusal` for why. */
+function forceCommand(plugin: PluginHost, bundled: string | undefined): string {
+  return bundled === undefined ? '`steno update --force` to overwrite them' : `\`npx steno-spec@${bundled} update --force\` to overwrite them with this ${PLUGINS[plugin].kind}'s skills`;
+}
+
 /**
  * The notices for what `update --check` found. Outdated skills and agent folders that differ are one notice with
- * every name in it, since one refresh fixes both. A newer release is the CLI's own notice: a plugin updates
- * through its store, so it shows none.
+ * every name in it, since one refresh fixes both. When any of them needs `--force`, a refresh is certain to be
+ * refused, since `steno update` refuses while anything is edited, so that notice names the edit and the command
+ * instead of offering one. A newer release is the CLI's own notice: a plugin updates through its store, so it shows none.
  */
-export function skillsNotices(findings: UpdateFinding[], plugin: PluginHost): SkillsNotice[] {
+export function skillsNotices(findings: UpdateFinding[], plugin: PluginHost, bundled?: string): SkillsNotice[] {
   const notices: SkillsNotice[] = [];
   if (findings.some(f => f.kind === 'cli-older-than-skills')) notices.push({ text: newerSkillsNotice(plugin), refresh: false });
   const unknown = [...new Set(findings.filter(f => f.kind === 'unknown-agent').flatMap(f => f.agents ?? []))];
@@ -52,7 +58,10 @@ export function skillsNotices(findings: UpdateFinding[], plugin: PluginHost): Sk
   const stale = findings.filter(f => f.kind === 'skills-outdated' || f.kind === 'agent-folder-differs');
   if (stale.length) {
     const names = [...new Set(stale.flatMap(f => f.skills ?? []))].sort();
-    notices.push({ text: `steno skills in this project are out of date${names.length ? ` (${names.join(', ')})` : ''}.`, refresh: true });
+    const list = names.length ? ` (${names.join(', ')})` : '';
+    if (stale.some(f => f.command.endsWith('--force'))) {
+      notices.push({ text: `steno skills in this project differ from this ${PLUGINS[plugin].kind}'s${list}, and some were edited since steno installed them, so a refresh would be refused. Run ${forceCommand(plugin, bundled)}.`, refresh: false });
+    } else notices.push({ text: `steno skills in this project are out of date${list}.`, refresh: true });
   }
   return notices;
 }
@@ -74,8 +83,7 @@ export function refreshRefusal(error: StructuredError, plugin: PluginHost, bundl
     // a path, not a bare name: the same skill can be edited in the main folder and in an agent's copied one
     const names = (error.findings ?? []).map(f => f.file).filter(Boolean);
     const head = `These steno skills were edited since steno installed them: ${names.join(', ')}.`;
-    return bundled === undefined ? `${head} Run \`steno update --force\` to overwrite them.`
-      : `${head} Run \`npx steno-spec@${bundled} update --force\` to overwrite them with this ${PLUGINS[plugin].kind}'s skills.`;
+    return `${head} Run ${forceCommand(plugin, bundled)}.`;
   }
   if (error.reason === 'cli-older') return newerSkillsNotice(plugin);
   return error.message;
@@ -98,5 +106,5 @@ export function agentStenoWarning(agentSteno: AgentSteno, plugin: PluginHost): s
     return `The steno your coding agents run is ${version}, older than this ${kind}'s ${bundled}. Install the current one: ${install}`;
   }
   const speaks = protocol === undefined ? 'an unknown protocol' : `protocol ${protocol}`;
-  return `The steno your coding agents run${version === undefined ? '' : `, ${version},`} speaks ${speaks}, not this ${kind}'s ${bundled}. Install the current one: ${install}`;
+  return `The steno your coding agents run${version === undefined ? '' : `, ${version},`} speaks ${speaks}, not protocol ${PROTOCOL_VERSION} like this ${kind} (${bundled}). Install the current one: ${install}`;
 }

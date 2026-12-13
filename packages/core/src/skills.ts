@@ -139,14 +139,15 @@ export function currentMode(root: string, agent: AgentTarget): InstallMode {
 export type UpdatePlan =
   | { refuse: { reason: 'cli-older' | 'edited-skills'; findings: Diagnostic[] } }
   | { upToDate: true; restamp: boolean }
-  | { install: true; backup: string[] };
+  | { install: true; backup: string[]; overwritten?: string[] };
 
 /**
  * What `steno update` should do, decided before any file changes. A skill counts as edited when no steno installed
  * it as it is now (see `editedSkills`), in the main folder or in a copied agent folder; a skill missing from a folder
  * is not an edit, so it is simply installed. With a stamp, an edit is refused until `--force`. Without one the
  * project was set up by a steno that recorded nothing, and a copy from an unreleased build would look edited too,
- * so refusing would stop every such upgrade: the edited folders are listed in `backup` to be kept aside instead.
+ * so refusing would stop every such upgrade: the edited folders are listed in `backup` to be kept aside instead,
+ * with `--force` too. Forced over a stamp, the edits it overwrites are listed in `overwritten`, so the user is told.
  */
 export function planUpdate(i: UpdateInputs, opts: { force: boolean }): UpdatePlan {
   const stamp = i.stamp;
@@ -155,12 +156,12 @@ export function planUpdate(i: UpdateInputs, opts: { force: boolean }): UpdatePla
   // --force skips this, so it also restores what no fingerprint covers, such as an edited reviewer definition.
   if (!opts.force && names.every(n => i.installed[n] === i.shipped[n]) && i.agentFolders.every(f => !f.differs.length) && !i.missing.length)
     return { upToDate: true, restamp: !stamp || stamp.version !== i.version || names.some(n => stamp.skills[n] !== i.shipped[n]) };
-  if (opts.force) return { install: true, backup: [] };
   const edited = [
     ...editedSkills(i, i.installed).map(n => `.agents/skills/${n}`),
     ...i.agentFolders.flatMap(f => editedSkills(i, f.prints).map(n => `${f.folder}/${n}`)),
   ];
   if (!stamp || !edited.length) return { install: true, backup: edited };
+  if (opts.force) return { install: true, backup: [], overwritten: edited };
   return { refuse: { reason: 'edited-skills', findings: edited.map(file => ({
     file, line: 1, severity: 'error' as const, rule: 'skills/edited',
     message: `${file} was changed since steno installed it; steno update --force overwrites it`,

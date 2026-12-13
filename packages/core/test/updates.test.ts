@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { compareVersions, currentMode, fingerprint, installSkills, isVersion, loadUpdateInputs, planUpdate, saveConfig, updateFindings, type UpdateInputs } from '../src/index.js';
+import { compareVersions, currentMode, fingerprint, installSkills, isVersion, loadUpdateInputs, planUpdate, readConfig, saveConfig, updateFindings, type UpdateInputs } from '../src/index.js';
 
 const SHIPPED = { 'steno-run': 'r2', 'steno-spec': 's2' };
 // A copied folder whose differing skills are gone from it, so none of them counts as edited there.
@@ -50,6 +50,33 @@ describe('updateFindings', () => {
   it('names skills that changed under the same version, as a dev build or a re-published prerelease can', () => {
     const f = updateFindings(base({ stamp: { version: '0.2.0', skills: { 'steno-run': 'r1', 'steno-spec': 's2' } } }));
     expect(f.map(x => [x.kind, x.skills])).toEqual([['skills-outdated', ['steno-run']]]);
+  });
+
+  it('names a stamped skill deleted from the main folder, since an update puts it back', () => {
+    const f = updateFindings(base({ installed: { 'steno-run': undefined, 'steno-spec': 's2' } }));
+    expect(f.map(x => [x.kind, x.skills, x.command])).toEqual([['skills-outdated', ['steno-run'], 'steno update']]);
+  });
+
+  it('reports each missing agent folder, with every skill for a skills folder and none for a sub-agent folder', () => {
+    const f = updateFindings(base({ missing: ['.cursor/skills', '.claude/agents'] }));
+    expect(f).toEqual([
+      { kind: 'agent-folder-differs', message: "steno's files are missing from .cursor/skills: steno update", command: 'steno update', folder: '.cursor/skills', skills: ['steno-run', 'steno-spec'] },
+      { kind: 'agent-folder-differs', message: "steno's files are missing from .claude/agents: steno update", command: 'steno update', folder: '.claude/agents', skills: [] },
+    ]);
+  });
+
+  it('points a missing folder to --force when the main folder holds an edit, which a plain update refuses', () => {
+    const f = updateFindings(base({ installed: { 'steno-run': 'edited', 'steno-spec': 's2' }, missing: ['.cursor/skills'] }));
+    expect(f.map(x => [x.command, x.message])).toEqual([['steno update --force',
+      "steno's files are missing from .cursor/skills; steno-run edited in .agents/skills, which steno update --force overwrites"]]);
+  });
+
+  it('points outdated skills to --force when the main folder holds an edit, which a plain update refuses', () => {
+    const f = updateFindings(base({ installed: { 'steno-run': 'mine', 'steno-spec': 's1' }, stamp: { version: '0.1.0', skills: { 'steno-run': 'r1', 'steno-spec': 's1' } } }));
+    expect(f).toEqual([{
+      kind: 'skills-outdated', message: 'steno skills are out of date (steno-run, steno-spec); steno-run edited in .agents/skills, which steno update --force overwrites',
+      command: 'steno update --force', skills: ['steno-run', 'steno-spec'],
+    }]);
   });
 
   it('ignores a local edit when the stamp is current', () => {
@@ -159,7 +186,7 @@ describe('updateFindings', () => {
     const prints = fc.dictionary(fc.constantFrom('steno-a', 'steno-b', 'steno-c'), fc.constantFrom('x', 'y'));
     fc.assert(fc.property(prints, prints, prints, (shipped, stamped, installed) => {
       const f = updateFindings({ version: '1.0.0', shipped, installed, stamp: { version: '0.9.0', skills: stamped }, agentFolders: [], missing: [], unknownAgents: [] });
-      const want = Object.keys(shipped).filter(n => stamped[n] !== shipped[n]).sort();
+      const want = Object.keys(shipped).filter(n => stamped[n] !== shipped[n] || installed[n] === undefined).sort();
       expect(f.find(x => x.kind === 'skills-outdated')?.skills ?? []).toEqual(want);
     }));
   });
@@ -241,6 +268,41 @@ describe('loadUpdateInputs', () => {
     rmSync(join(root, '.claude', 'agents'), { recursive: true });
     expect(loadUpdateInputs(root, shippedSrc(), '0.3.0').missing).toEqual(['.claude/agents']);
     expect(loadUpdateInputs(root, shippedSrc(false), '0.3.0').missing).toEqual([]);
+  });
+
+  it('lists the sub-agent folder when one reviewer definition is deleted from it', () => {
+    const src = shippedSrc(), root = project(['claude']);
+    installSkills(root, src, ['claude'], () => 'link', '0.3.0');
+    rmSync(join(root, '.claude', 'agents', 'steno-reviewer-scope.md'));
+    expect(loadUpdateInputs(root, src, '0.3.0').missing).toEqual(['.claude/agents']);
+  });
+
+  // `update --check` and every plugin warning come from the findings, and `steno update` acts on the plan: when the
+  // two disagree, a plugin never offers the refresh that would repair the project.
+  it.each([
+    ['a copied agent folder deleted', (root: string) => rmSync(join(root, '.cursor', 'skills'), { recursive: true })],
+    ['an agent added to the config after the install', (root: string) => saveConfig(root, { agents: ['claude', 'cursor', 'gemini'] })],
+    ['a skill deleted from the main folder', (root: string) => rmSync(join(root, '.agents', 'skills', 'steno-run'), { recursive: true })],
+    ['one reviewer definition deleted', (root: string) => rmSync(join(root, '.claude', 'agents', 'steno-reviewer-scope.md'))],
+    ['a linked skill deleted', (root: string) => rmSync(join(root, '.claude', 'skills', 'steno-run'), { recursive: true })],
+    ['nothing changed', () => {}],
+    ['a skill edited in the main folder while a newer steno ships another', (root: string, src: string) => {
+      write(root, { '.agents/skills/steno-run/SKILL.md': '# run, mine\n' });
+      write(src, { 'steno-review/SKILL.md': '# review, newer\n' });
+    }],
+    ['a skill edited in a copied agent folder', (root: string) => write(root, { '.cursor/skills/steno-run/SKILL.md': '# run, mine\n' })],
+  ])('reports something exactly when an update would change the project, with a command that is not refused: %s', (_, spoil) => {
+    const src = shippedSrc(), root = project(['claude', 'cursor']);
+    installSkills(root, src, ['claude', 'cursor'], a => a.key === 'cursor' ? 'copy' : 'link', '0.3.0');
+    spoil(root, src);
+    const i = loadUpdateInputs(root, src, '0.3.0');
+    const plan = planUpdate(i, { force: false });
+    const findings = updateFindings(i);
+    expect(findings.length > 0).toBe(!('upToDate' in plan));
+    expect('refuse' in plan).toBe(findings.some(f => f.command.endsWith('--force')));
+    if ('refuse' in plan) expect(planUpdate(i, { force: true })).toMatchObject({ install: true });
+    installSkills(root, src, readConfig(root).config.agents, a => currentMode(root, a), '0.3.0');
+    expect(updateFindings(loadUpdateInputs(root, src, '0.3.0'))).toEqual([]);
   });
 
   it('lists agent keys it does not know apart, with no folder of theirs to compare or to be missing', () => {

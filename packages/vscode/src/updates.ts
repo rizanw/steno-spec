@@ -66,7 +66,7 @@ export class SkillsNotices implements vscode.Disposable {
       server.client.outputChannel?.appendLine(`checking the skills failed: ${outcome.error.message}${outcome.log ? `\n${outcome.log}` : ''}`);
       return;
     }
-    await Promise.all(skillsNotices(outcome.value.updates, 'vscode').map(async notice => {
+    await Promise.all(skillsNotices(outcome.value.updates, 'vscode', this.bundled).map(async notice => {
       if (!notice.refresh) { await vscode.window.showWarningMessage(this.named(server, notice.text)); return; }
       const choice = await vscode.window.showWarningMessage(this.named(server, notice.text), REFRESH_SKILLS);
       if (choice === REFRESH_SKILLS) await this.refresh(server);

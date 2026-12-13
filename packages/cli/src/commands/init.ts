@@ -88,6 +88,7 @@ export function register(program: Command): void {
         ...Object.entries(linked).map(([k, d]) => `  ${k.padEnd(11)} ${relative(root, d)}${agentByKey(k)?.note ? `  (${agentByKey(k)!.note})` : ''}`),
         ...Object.entries(reviewers).map(([k, names]) => `reviewers (${names.length}) for ${k}: ${relative(root, join(root, agentByKey(k)!.subagentsDir!))}/${REVIEWER_AGENT_PREFIX}*.md`),
         ...(backedUp.length ? [`kept your edited copies first: ${backedUp.join(', ')}`] : []),
+        ...('install' in plan && plan.overwritten?.length ? [`overwrote your edits in ${plan.overwritten.join(', ')}`] : []),
         ...(copiedFallback ? ['symlinks are not allowed here, so skills were copied; re-run steno init after upgrading steno'] : []),
         'next: ask your agent to "generate steering" (steno-steer), then: steno new <feature-slug>',
       ].join('\n'));

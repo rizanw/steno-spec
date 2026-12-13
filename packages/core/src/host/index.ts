@@ -14,5 +14,7 @@ export * from './wording.js';
 export * from './paths.js';
 export * from './version.js';
 export * from './handoff-agents.js';
+// Where each agent keeps steno's skills, which a host watches; the table is data only.
+export { AGENTS, type AgentTarget } from '../agent-table.js';
 // A host compares this with what a `steno` on PATH reports; contract.ts holds only data, so it adds no dependency.
 export { PROTOCOL_VERSION } from '../contract.js';

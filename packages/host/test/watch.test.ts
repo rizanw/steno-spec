@@ -1,5 +1,5 @@
 // Watching a folder's agent instruction files with fs.watch, folders that appear later included.
-import { mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -107,6 +107,59 @@ describe('the skills watcher', () => {
     await until(() => changes === 2);
     await settle();
     expect(changes).toBe(2);
+  });
+
+  it('reports a hand edit inside a skill, in the main folder and in a copied agent folder', async () => {
+    const dir = temp();
+    for (const d of ['.agents/skills/steno-run', '.cursor/skills/steno-run']) {
+      mkdirSync(join(dir, ...d.split('/')), { recursive: true });
+      writeFileSync(join(dir, ...d.split('/'), 'SKILL.md'), '# run\n');
+    }
+    stop = new AbortController();
+    let changes = 0;
+    watchSkills(dir, () => { changes++; }, stop.signal, 50);
+    await settle(); await settle();
+    changes = 0;
+    writeFileSync(join(dir, '.agents', 'skills', 'steno-run', 'SKILL.md'), '# run, edited\n');
+    await until(() => changes > 0);
+    await settle();
+    const before = changes;
+    writeFileSync(join(dir, '.cursor', 'skills', 'steno-run', 'SKILL.md'), '# run, edited\n');
+    await until(() => changes > before);
+  });
+
+  it('reports a deleted agent folder and a deleted reviewer definition', async () => {
+    const dir = temp();
+    mkdirSync(join(dir, '.cursor', 'skills', 'steno-run'), { recursive: true });
+    mkdirSync(join(dir, '.claude', 'agents'), { recursive: true });
+    writeFileSync(join(dir, '.claude', 'agents', 'steno-reviewer-scope.md'), 'x');
+    stop = new AbortController();
+    let changes = 0;
+    watchSkills(dir, () => { changes++; }, stop.signal, 50);
+    await settle(); await settle();
+    changes = 0;
+    rmSync(join(dir, '.claude', 'agents', 'steno-reviewer-scope.md'));
+    await until(() => changes > 0);
+    await settle();
+    const before = changes;
+    rmSync(join(dir, '.cursor', 'skills'), { recursive: true });
+    await until(() => changes > before);
+  });
+
+  it('reports an agent added to .steno/config.yaml, and nothing for other files in .steno', async () => {
+    const dir = temp();
+    mkdirSync(join(dir, '.steno', 'specs'), { recursive: true });
+    writeFileSync(join(dir, '.steno', 'config.yaml'), 'agents: [claude]\n');
+    stop = new AbortController();
+    let changes = 0;
+    watchSkills(dir, () => { changes++; }, stop.signal, 50);
+    await settle(); await settle();
+    changes = 0;
+    writeFileSync(join(dir, '.steno', 'notes.md'), 'x');
+    await settle();
+    expect(changes).toBe(0);
+    writeFileSync(join(dir, '.steno', 'config.yaml'), 'agents: [claude, gemini]\n');
+    await until(() => changes > 0);
   });
 
   it('ignores other names in .agents and reports nothing once stopped', async () => {

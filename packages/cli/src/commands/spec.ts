@@ -7,7 +7,8 @@ import {
   findSection, describeTask, kindOf, normTaskId, normReqId, loadSteering, estimateTokens, probe, isGreenfield, requirementsFile, nextReviewRound, saveReviewLog, saveReviewSnapshot,reviewRoundSection, reviewDecisions, reviewSize, reviewGrew, MAX_REVIEW_ROUNDS, type ReviewStage, type Spec, type SpecState, type Request, type LintIssue, type Steering, StenoError,
 } from '@steno/core';
 import { ctxFromOpts, resolveSpec, project, out, fmtIssues, fail, type Ctx } from '../io.js';
-import { DESIGN_SKILL_HELP } from '../help.js';
+import { DESIGN_SKILL_HELP, EARS_HELP } from '../help.js';
+import { collectUpdates, reportUpdates } from '../updates.js';
 
 /** The usable Spec a command works on; `check` refuses an Unusable one for every kind but `lint`. */
 function useSpec(ctx: Ctx, req: Request): Spec {
@@ -98,6 +99,9 @@ export function register(program: Command): void {
     .description('one-screen summary; says what changed since last status')
     .action((name) => {
       const ctx = g();
+      // Notices print first, so they still show when the command then fails, for example with no spec.
+      const updates = collectUpdates(ctx);
+      reportUpdates(ctx, updates);
       const spec = useSpec(ctx, { kind: 'read', spec: name });
       const tasks = spec.tasks?.tasks ?? [];
       const leaves = tasks.filter(t => t.children.length === 0);
@@ -124,6 +128,7 @@ export function register(program: Command): void {
         changedSinceLastStatus: changed,
         steering: loadSteering(ctx.root).length,
         next: spec.state.phase === 'execute' ? nextTask(spec.tasks!)?.id : undefined,
+        ...(updates.length ? { updates } : {}),
       };
       out(ctx, data, () => [
         `${data.spec} — ${data.title}  [${data.kind}, ${data.mode}]`,
@@ -140,6 +145,7 @@ export function register(program: Command): void {
 
   program.command('lint [what] [spec]')
     .description('check EARS wording, IDs and traceability (what: requirements|design|tasks)')
+    .addHelpText('after', EARS_HELP)
     .action((what, name) => {
       const ctx = g();
       if (what && !['requirements', 'design', 'tasks'].includes(what)) { name = what; what = undefined; }
@@ -189,10 +195,13 @@ export function register(program: Command): void {
     .option('--optional', 'include optional (*) tasks')
     .action((name, opts) => {
       const ctx = g();
+      const updates = collectUpdates(ctx);
+      reportUpdates(ctx, updates);
       const spec = useSpec(ctx, { kind: 'read', spec: name });
       if (!spec.tasks) fail('tasks.md does not exist yet');
       const t = nextTask(spec.tasks, opts.optional);
-      out(ctx, t ?? null, t ? `${describeTask(t)}\n→ steno ctx ${t.id}` : 'all tasks done');
+      // With no task left the JSON stays null; the text mode lines above still carry the notices.
+      out(ctx, t ? { ...t, ...(updates.length ? { updates } : {}) } : null, t ? `${describeTask(t)}\n→ steno ctx ${t.id}` : 'all tasks done');
     });
 
   program.command('ctx <task> [spec]')

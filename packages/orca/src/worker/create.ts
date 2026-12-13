@@ -4,12 +4,13 @@
 import { existsSync } from 'node:fs';
 import type { OrcaWorkerApi } from 'orca/worker';
 import {
-  documentPath, failed, listAgents, newSpec, parentProject, readRefusal, setUp,
+  documentPath, failed, listAgents, newSpec, parentProject, readRefusal, refreshedMessage, refreshRefusal, refreshSkills, setUp,
   type CliExit, type CliOutcome, type Installed, type NewSpecRequest, type RunCli,
 } from '@steno/core/host';
 import { runToEnd, type ProgramSource } from '@steno/host';
 import type { ActResult } from '../shared/messages.js';
 import type { Copy } from './clipboard.js';
+import { VERSION } from './agent-steno.js';
 import { launch, WAIT } from './handoff.js';
 import { openPath } from './open.js';
 import type { Active } from './worktree.js';
@@ -103,4 +104,19 @@ export async function setUpWorktree(orca: Orca, active: Active, run: RunCli, ans
   if (!outcome.ok) return outcome.error.file && !cli.last() ? { refusal: outcome.error } : noAnswer(orca, 'Set Up', outcome, cli.last());
   await orca.host.call('notifications.show', installedMessage(outcome.value)).catch(() => undefined);
   return { done: true };
+}
+
+/**
+ * Reinstall the active worktree's skills. Edited skills, or skills from a newer steno, are a refusal worded with what
+ * to do about it; the files stay as they were.
+ */
+export async function refreshWorktreeSkills(orca: Orca, active: Active, run: RunCli): Promise<ActResult> {
+  const cli = watched(run);
+  const outcome = await refreshSkills(cli.run, active.folder);
+  if (outcome.ok) {
+    await orca.host.call('notifications.show', { title: 'steno skills', body: refreshedMessage(outcome.value) }).catch(() => undefined);
+    return { done: true };
+  }
+  if (refusedOnPurpose(cli.last())) return { nothing: refreshRefusal(outcome.error, 'orca', VERSION) };
+  return noAnswer(orca, 'Refresh skills', outcome, cli.last());
 }

@@ -1,11 +1,14 @@
 import { Command } from 'commander';
-import { existsSync, mkdirSync, cpSync, readdirSync, writeFileSync, readFileSync, lstatSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AGENTS, agentByKey, readConfig, saveConfig, configTemplate, reviewerAgent, REVIEWER_AGENT_PREFIX, linkOrCopy } from '@steno/core';
+import { AGENTS, agentByKey, readConfig, saveConfig, configTemplate, REVIEWER_AGENT_PREFIX, installSkills, loadUpdateInputs, planUpdate, backupSkills } from '@steno/core';
 import { ctxFromOpts, out, fail } from '../io.js';
+import { refusalError } from '../updates.js';
 
+declare const __STENO_VERSION__: string;
+const version = __STENO_VERSION__;
 const require = createRequire(import.meta.url);
 /** Skills ship inside the published package (`<pkg>/skills`); in the workspace they come from @steno/skills. */
 export function skillsSource(): string {
@@ -27,6 +30,7 @@ export function register(program: Command): void {
     .description('set up .steno/ and install skills for one or more agents')
     .option('-a, --agent <keys>', `comma list of: ${AGENTS.map(a => a.key).join(', ')}`, 'claude,codex')
     .option('--copy', 'copy skills into each agent dir instead of symlinking')
+    .option('-f, --force', 'install even over edited skills or skills from a newer steno')
     .option('--no-agents-md', 'do not touch AGENTS.md')
     .option('--list-agents', 'print the agents init can set up and exit, touching nothing')
     .action((opts) => {
@@ -48,56 +52,20 @@ export function register(program: Command): void {
       if (bad.length) fail(`unknown agent(s): ${bad.join(', ')} (supported: ${AGENTS.map(a => a.key).join(', ')})`);
       // Find the skills before creating anything, so a missing skills folder fails cleanly without leaving a half-made .steno.
       const src = skillsSource();
+      // Run again on a set-up project, init installs over the skills just as update does, so it refuses in the same
+      // cases: otherwise an older steno would replace newer skills and restamp them, hiding that they were ever newer.
+      // Checked before anything is created, so a refusal changes no file.
+      const inputs = loadUpdateInputs(root, src, version);
+      const plan = planUpdate(inputs, { force: !!opts.force });
+      if ('refuse' in plan) throw refusalError(plan.refuse, inputs.stamp?.version, 'steno init');
 
       mkdirSync(join(root, '.steno', 'specs'), { recursive: true });
       mkdirSync(join(root, '.steno', 'steering'), { recursive: true });
       const cfgPath = join(root, '.steno', 'config.yaml');
       if (!existsSync(cfgPath)) writeFileSync(cfgPath, configTemplate());
 
-      // canonical copy
-      const canonical = join(root, '.agents', 'skills');
-      mkdirSync(canonical, { recursive: true });
-      const installed: string[] = [];
-      for (const name of readdirSync(src)) {
-        const dst = join(canonical, name);
-        rmSync(dst, { recursive: true, force: true });
-        cpSync(join(src, name), dst, { recursive: true });
-        installed.push(name);
-      }
-
-      // per-agent links
-      const linked: Record<string, string> = {};
-      let copy = !!opts.copy, copiedFallback = false;
-      for (const k of keys) {
-        const a = agentByKey(k)!;
-        if (a.native) { linked[k] = canonical; continue; }
-        const dir = join(root, a.skillsDir);
-        mkdirSync(dir, { recursive: true });
-        for (const name of installed) {
-          const dst = join(dir, name);
-          if (existsSync(dst) || isLink(dst)) rmSync(dst, { recursive: true, force: true });
-          // Without symlink rights (Windows without Developer Mode) linkOrCopy copies; keep copying after that.
-          if (linkOrCopy(relative(dir, join(canonical, name)), dst, copy) === 'copy' && !copy) { copy = true; copiedFallback = true; }
-        }
-        linked[k] = dir;
-      }
-
-      // registered reviewers, for agents whose sub-agent format is known
-      const reviewersSrc = join(src, 'steno-review', 'reviewers');
-      const personas = existsSync(reviewersSrc) ? readdirSync(reviewersSrc).filter(f => f.endsWith('.md')).sort() : [];
-      const reviewers: Record<string, string[]> = {};
-      for (const k of keys) {
-        const a = agentByKey(k)!;
-        if (!a.subagentsDir || !personas.length) continue;
-        const dir = join(root, a.subagentsDir);
-        mkdirSync(dir, { recursive: true });
-        for (const f of readdirSync(dir)) if (f.startsWith(REVIEWER_AGENT_PREFIX) && f.endsWith('.md')) rmSync(join(dir, f));
-        reviewers[k] = personas.map(f => {
-          const agent = reviewerAgent(f.replace(/\.md$/, ''), readFileSync(join(reviewersSrc, f), 'utf8'));
-          writeFileSync(join(dir, agent.file), agent.content);
-          return agent.file.replace(/\.md$/, '');
-        });
-      }
+      const backedUp = 'install' in plan ? backupSkills(root, plan.backup) : [];
+      const { skills: installed, agents: linked, reviewers, copiedFallback } = installSkills(root, src, keys, () => opts.copy ? 'copy' : 'link', version);
 
       if (opts.agentsMd !== false) {
         const p = join(root, 'AGENTS.md');
@@ -114,15 +82,15 @@ export function register(program: Command): void {
         process.stderr.write(`steno: warning: ${warnings[0]}\n`);
       } else saveConfig(root, { agents: [...new Set([...cfg.config.agents, ...keys])] });
 
-      out(ctx, { root, skills: installed, agents: linked, reviewers, ...(warnings.length ? { warnings } : {}) }, () => [
+      out(ctx, { root, skills: installed, agents: linked, reviewers, ...(backedUp.length ? { backedUp } : {}), ...(warnings.length ? { warnings } : {}) }, () => [
         `initialised ${relative(process.cwd(), root) || '.'}/.steno`,
         `skills (${installed.length}): ${installed.join(', ')}`,
         ...Object.entries(linked).map(([k, d]) => `  ${k.padEnd(11)} ${relative(root, d)}${agentByKey(k)?.note ? `  (${agentByKey(k)!.note})` : ''}`),
         ...Object.entries(reviewers).map(([k, names]) => `reviewers (${names.length}) for ${k}: ${relative(root, join(root, agentByKey(k)!.subagentsDir!))}/${REVIEWER_AGENT_PREFIX}*.md`),
+        ...(backedUp.length ? [`kept your edited copies first: ${backedUp.join(', ')}`] : []),
+        ...('install' in plan && plan.overwritten?.length ? [`overwrote your edits in ${plan.overwritten.join(', ')}`] : []),
         ...(copiedFallback ? ['symlinks are not allowed here, so skills were copied; re-run steno init after upgrading steno'] : []),
         'next: ask your agent to "generate steering" (steno-steer), then: steno new <feature-slug>',
       ].join('\n'));
     });
 }
-
-function isLink(p: string): boolean { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } }

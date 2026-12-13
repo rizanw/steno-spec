@@ -1,5 +1,5 @@
 // The "more" sheet with every action of one row, and the bars above the rows that say something is off: the
-// connection is being re-made, the server stopped, or the agents' `steno` does not match.
+// connection is being re-made, the server stopped, the agents' `steno` does not match, or the skills are out of date.
 import type { PluginTheme } from '@getpaseo/plugin';
 import type { PluginSubscriptionState } from '@getpaseo/plugin/client';
 import { Icon, Modal } from '@getpaseo/plugin/client/ui';
@@ -7,8 +7,8 @@ import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { Action, PanelSnapshot, Row } from '../shared/contracts';
 import type { Picker } from './commands';
-import { actionLabel, agentStenoWarning } from './model';
-import { Button } from './row';
+import { actionLabel, agentStenoWarning, skillsWarnings } from './model';
+import { Button, IconButton } from './row';
 
 export interface ActionSheetProps { row: Row | undefined; theme: PluginTheme; onClose(): void; onAction(row: Row, action: Action): void }
 
@@ -65,17 +65,19 @@ export function RowPicker({ picker, theme, onClose, onAction }: RowPickerProps) 
 
 function Bar({ theme, color, icon, text, children }: { theme: PluginTheme; color: string; icon: string; text: string; children?: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: 8, borderBottomWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface1 }}>
+    // One row that never wraps: the text takes the room and wraps inside itself, so the action stays at the right end,
+    // clear of the sidebar's resize handle on the left, with room for its hover label to open leftward inside the panel.
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderBottomWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface1 }}>
       <Icon name={icon} size={14} color={color} />
-      <Text style={{ flexShrink: 1, color: theme.colors.foreground, fontSize: 12 }}>{text}</Text>
+      <Text style={{ flex: 1, flexShrink: 1, minWidth: 0, color: theme.colors.foreground, fontSize: 12 }}>{text}</Text>
       {children}
     </View>
   );
 }
 
-export interface StatusBarsProps { snapshot: PanelSnapshot | undefined; state: PluginSubscriptionState; theme: PluginTheme; onRestart(): void }
+export interface StatusBarsProps { snapshot: PanelSnapshot | undefined; state: PluginSubscriptionState; theme: PluginTheme; onRestart(): void; onRefreshSkills(): void }
 
-export function StatusBars({ snapshot, state, theme, onRestart }: StatusBarsProps) {
+export function StatusBars({ snapshot, state, theme, onRestart, onRefreshSkills }: StatusBarsProps) {
   const { colors } = theme;
   const bars: ReactNode[] = [];
   // before the first snapshot the panel shows Paseo's loading state instead
@@ -89,5 +91,12 @@ export function StatusBars({ snapshot, state, theme, onRestart }: StatusBarsProp
   }
   const warning = snapshot ? agentStenoWarning(snapshot.agentSteno) : undefined;
   if (warning) bars.push(<Bar key="agent-steno" theme={theme} color={colors.statusWarning} icon="TriangleAlert" text={warning} />);
+  for (const notice of snapshot ? skillsWarnings(snapshot) : []) {
+    bars.push(
+      <Bar key={notice.text} theme={theme} color={colors.statusWarning} icon="TriangleAlert" text={notice.text}>
+        {notice.refresh ? <IconButton icon="RefreshCw" label="Refresh Skills" theme={theme} onPress={onRefreshSkills} /> : null}
+      </Bar>,
+    );
+  }
   return <>{bars}</>;
 }

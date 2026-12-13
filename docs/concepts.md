@@ -286,6 +286,7 @@ steeringDir: .steno/steering   # set to .kiro/steering to share steering with Ki
 ctxBudget: 1500          # tokens per `steno ctx` packet
 steeringBudget: 4000     # cap for all `inclusion: always` steering together (Kiro's three ≈ 1900; 2% of a 200k window)
 reviewer: default        # default | egm: steno's own reviewers, or hand reviews to EGM when it is installed
+updateCheck: true        # false: never ask the npm registry for a newer steno (see `steno update` in the CLI reference)
 agents:                  # written by `steno init`
   - claude
   - codex

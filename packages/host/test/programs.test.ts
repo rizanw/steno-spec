@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { programsDir, runToEnd, type ProgramSource } from '../src/programs.js';
+import { programsDir, runProgram, runToEnd, type ProgramSource } from '../src/programs.js';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'steno-host-'));
 
 // Prints what it was started with, so a test can see its arguments and environment.
-const ECHO = 'process.stdout.write(JSON.stringify({ args: process.argv.slice(2), electron: process.env.ELECTRON_RUN_AS_NODE ?? null }));';
+const ECHO = 'process.stdout.write(JSON.stringify({ args: process.argv.slice(2), electron: process.env.ELECTRON_RUN_AS_NODE ?? null, noCheck: process.env.STENO_NO_UPDATE_CHECK ?? null }));';
 const embedded = (dataDir: string, hash = 'abc123'): ProgramSource =>
   ({ embedded: { hash, programs: { 'echo.mjs': ECHO }, skills: { 'steno-run/SKILL.md': '# run' } }, dataDir });
 
@@ -83,7 +83,17 @@ describe('the bundled programs', () => {
     const odd = ['$HOME', 'a b', '&& echo hi', '"quoted"'];
     const { code, stdout } = await runToEnd(embedded(temp()), 'echo.mjs', odd);
     expect(code).toBe(0);
-    expect(JSON.parse(stdout)).toEqual({ args: odd, electron: '1' });
+    expect(JSON.parse(stdout)).toEqual({ args: odd, electron: '1', noCheck: '1' });
+  });
+
+  it('keeps the CLI\'s release check off, even with an environment of its own', async () => {
+    const { stdout } = await new Promise<{ stdout: string }>(resolve => {
+      const child = runProgram(embedded(temp()), 'echo.mjs', [], { env: { PATH: process.env.PATH }, stdio: ['ignore', 'pipe', 'inherit'] });
+      let out = '';
+      child.stdout?.on('data', d => { out += d; });
+      child.on('close', () => resolve({ stdout: out }));
+    });
+    expect(JSON.parse(stdout).noCheck).toBe('1');
   });
 
   it('gives a failed run as its exit code and output', async () => {

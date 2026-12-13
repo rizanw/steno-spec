@@ -9,6 +9,7 @@ import { registerProbe } from './probe.js';
 import { ServerPool, trackFolders } from './servers.js';
 import { registerSetUp } from './setup.js';
 import { registerSpecTree } from './tree.js';
+import { registerUpdates } from './updates.js';
 
 let pool: ServerPool | undefined;
 
@@ -23,7 +24,9 @@ export function activate(ctx: vscode.ExtensionContext): void {
   ctx.subscriptions.push(
     ...tree.disposables, ...registerActions(pool), registerNewSpec(pool, cli, deps), registerSetUp(pool, cli), trackFolders(pool),
     chooser, registerChooser(chooser), ...registerHandoffs(pool, deps),
-    ...registerProbe(ctx.extensionMode, tree.provider, tree.steering));
+    ...registerProbe(ctx.extensionMode, tree.provider, tree.steering),
+    // the manifest's version is the bundled CLI's: the two are released together
+    ...registerUpdates(pool, cli, ctx.extension.packageJSON.version as string));
 }
 
 export function deactivate(): Promise<void> | undefined {

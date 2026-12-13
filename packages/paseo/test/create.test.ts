@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { listAgents, newSpec, setUp, type RunCli } from '../server/cli';
+import { checkSkills, listAgents, newSpec, refreshSkills, setUp, type RunCli } from '../server/cli';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'steno-paseo-create-'));
 
@@ -103,5 +103,49 @@ describe('setting a folder up', () => {
     expect(outcome).toMatchObject({ ok: false, error: { message: expect.stringContaining(outer) } });
     expect(run).not.toHaveBeenCalled();
     expect(existsSync(join(inner, '.steno'))).toBe(false);
+  });
+});
+
+describe('the skills check and refresh with the bundled CLI', () => {
+  const stamp = (dir: string) => join(dir, '.agents', 'skills', '.steno-stamp');
+  /** Rewrite the stamp as if another steno version had installed the skills, with `steno-run` different. */
+  const restamp = (dir: string, version: string) => {
+    const old = JSON.parse(readFileSync(stamp(dir), 'utf8'));
+    writeFileSync(stamp(dir), JSON.stringify({ version, skills: { ...old.skills, 'steno-run': 'other' } }));
+  };
+
+  it('finds nothing in a folder just set up, and never asks the network', async () => {
+    expect(await checkSkills(await project())).toEqual([]);
+  }, 30_000);
+
+  it('finds skills an older steno installed, and a refresh clears the notice', async () => {
+    const dir = await project();
+    restamp(dir, '0.0.1');
+    expect(await checkSkills(dir)).toEqual([expect.objectContaining({ kind: 'skills-outdated', skills: ['steno-run'] })]);
+    expect(await refreshSkills(dir)).toMatchObject({ ok: true });
+    expect(await checkSkills(dir)).toEqual([]);
+  }, 30_000);
+
+  it('refuses to overwrite a skill the user edited, naming it, until the stamp is gone', async () => {
+    const dir = await project();
+    restamp(dir, '0.0.1');
+    writeFileSync(join(dir, '.agents', 'skills', 'steno-run', 'SKILL.md'), '# my own run');
+    const refused = await refreshSkills(dir);
+    expect(refused).toMatchObject({ ok: false, error: { reason: 'edited-skills', findings: [expect.objectContaining({ file: '.agents/skills/steno-run' })] } });
+    rmSync(stamp(dir));
+    expect(await refreshSkills(dir)).toMatchObject({ ok: true, updated: ['steno-run'] });
+  }, 30_000);
+
+  it('says when the skills come from a newer steno than the plugin bundles', async () => {
+    const dir = await project();
+    restamp(dir, '99.0.0');
+    expect((await checkSkills(dir)).map(f => f.kind)).toEqual(['cli-older-than-skills']);
+  }, 30_000);
+
+  it('logs a check that fails and shows no notice', async () => {
+    const lines: string[] = [];
+    const run: RunCli = async () => ({ code: null, stdout: '', stderr: 'killed' });
+    expect(await checkSkills(temp(), run, line => lines.push(line))).toEqual([]);
+    expect(lines[0]).toMatch(/^steno: checking the skills failed/);
   });
 });

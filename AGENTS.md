@@ -109,7 +109,7 @@ The spec you work from is scaffolding. Its IDs and term spellings belong in `.st
 ## Critical rules
 
 1. Nothing outside `packages/core` parses spec Markdown.
-2. No model call, tokenizer library or network request in the CLI, the server, the extension, the Paseo plugin or the Orca plugin.
+2. No model call, tokenizer library or network request in the CLI, the server, the extension, the Paseo plugin or the Orca plugin. The single exception is the release check: one GET of `steno-spec`'s metadata to the configured npm registry, with no project data and no token, started only by `status`, `next` and `update`.
 3. Within one protocol version the JSON contract only grows: no field removed, renamed or retyped, no new error code. A breaking change raises `PROTOCOL_VERSION`.
 4. The CLI and the language server return the same tree, diagnostics and packet for the same project.
 5. A skill never names one harness's tools and stays within the size limit.

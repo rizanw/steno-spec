@@ -15,6 +15,7 @@ const snapshot = () => ({
   diagnostics: { '.steno/specs/demo/design.md': [{ file: 'design.md', line: 3, severity: 'error', rule: 'trace/uncovered', message: 'no section' }] },
   server: 'running',
   agentSteno: { found: true, protocol: 1, version: '0.1.3', matches: true, bundled: '0.1.3' },
+  updates: [{ kind: 'skills-outdated', message: 'steno skills are out of date (steno-run): steno update', command: 'steno update', skills: ['steno-run'] }],
 });
 
 describe('the panel snapshot', () => {

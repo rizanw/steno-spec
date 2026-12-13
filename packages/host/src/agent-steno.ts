@@ -4,10 +4,9 @@
 // protocol lacks commands that newer skills call.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { atLeast, cmdLine, findOnPath, isBatch, PROTOCOL_VERSION, unsafeBatch, type Env } from '@steno/core/host';
+import { atLeast, cmdLine, findOnPath, isBatch, PROTOCOL_VERSION, unsafeBatch, type AgentSteno, type Env } from '@steno/core/host';
 
-/** What the agents' `steno` said about itself, and `bundled`, the CLI version the host tells them to install. */
-export interface AgentSteno { found: boolean; protocol?: number; version?: string; bundled: string; matches: boolean }
+export type { AgentSteno };
 
 /** How long `steno --version` may take before it counts as not matching. */
 const VERSION_TIMEOUT_MS = 5_000;

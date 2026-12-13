@@ -32,7 +32,8 @@ export function bundledCli(cli: string): RunCli {
   return args => new Promise((resolve, reject) => {
     execFile(
       process.execPath, [cli, ...args],
-      { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, shell: false },
+      // no release check: the extension makes no network request
+      { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', STENO_NO_UPDATE_CHECK: '1' }, shell: false },
       (err, stdout, stderr) => {
         if (!err) { resolve({ code: 0, stdout, stderr }); return; }
         const code = (err as { code?: unknown }).code;

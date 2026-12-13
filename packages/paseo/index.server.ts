@@ -4,13 +4,14 @@ import { createMessageConnection, StreamMessageReader, StreamMessageWriter } fro
 import { runProgram, runToEnd, unpack } from './server/programs';
 import { createPool } from './server/pool';
 import { streamPanel, workspaceDirectory } from './server/snapshot';
-import { call, change, intent, listAgents, newSpec, panel, readFile, restart, setUp } from './shared/contracts';
+import { call, change, intent, listAgents, newSpec, panel, readFile, refreshSkills, restart, setUp } from './shared/contracts';
 import { checkAgentSteno } from './server/agent-steno';
 import { buildCall } from './server/calls';
 import { applyChange } from './server/changes';
 import * as cli from './server/cli';
 import { createIntents } from './server/intent';
 import { readListed } from './server/read';
+import { createSkillsChecks } from './server/skills';
 
 /** Start the language server, ask for its name with `initialize`, and shut it down. */
 async function probeServer(): Promise<string> {
@@ -34,10 +35,11 @@ async function probeServer(): Promise<string> {
 export default function contribute(server: PluginServerContext) {
   const pool = createPool();
   const intents = createIntents();
+  const skillsChecks = createSkillsChecks();
   // the subscription stays open until its signal aborts, so the handler's promise settles only then
   server.handle(panel, async ({ workspaceId }, { paseo, push, signal }) => {
     const directory = await workspaceDirectory(paseo, workspaceId);
-    await streamPanel(pool, { workspaceId, directory, push, signal }, { intents, checkAgentSteno: () => checkAgentSteno() });
+    await streamPanel(pool, { workspaceId, directory, push, signal }, { intents, skillsChecks, checkAgentSteno: () => checkAgentSteno(), checkSkills: dir => cli.checkSkills(dir) });
     if (!signal.aborted) await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
   });
   server.handle(restart, async ({ workspaceId }, { paseo }) => {
@@ -51,7 +53,19 @@ export default function contribute(server: PluginServerContext) {
   server.handle(call, ({ handoff, provider }) => buildCall(handoff, provider));
   server.handle(newSpec, async ({ workspaceId, ...req }, { paseo }) => cli.newSpec(await workspaceDirectory(paseo, workspaceId), req));
   server.handle(listAgents, async ({ workspaceId }, { paseo }) => cli.listAgents(await workspaceDirectory(paseo, workspaceId)));
-  server.handle(setUp, async ({ workspaceId, agents }, { paseo }) => cli.setUp(await workspaceDirectory(paseo, workspaceId), agents));
+  server.handle(setUp, async ({ workspaceId, agents }, { paseo }) => {
+    const directory = await workspaceDirectory(paseo, workspaceId);
+    const outcome = await cli.setUp(directory, agents);
+    if (outcome.ok) skillsChecks.recheck(directory);
+    return outcome;
+  });
+  server.handle(refreshSkills, async ({ workspaceId }, { paseo }) => {
+    const directory = await workspaceDirectory(paseo, workspaceId);
+    const outcome = await cli.refreshSkills(directory);
+    // a refusal wrote nothing, but checking again costs little and keeps the notice true to the files
+    skillsChecks.recheck(directory);
+    return outcome;
+  });
   server.handle(intent, ({ workspaceId, action }) => { intents.set(workspaceId, action); return {}; });
 
   // One log line per bundled program at start-up, so `paseo plugin logs steno` shows whether the plugin can run both.

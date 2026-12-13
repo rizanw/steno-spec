@@ -10,6 +10,17 @@ model in it. To write, review or run something, it sends one of the [skill calls
 Copilot Chat or Claude Code through their extensions, Claude Code, Codex CLI, Gemini CLI or OpenCode in
 a new terminal, or the clipboard for anything else.
 
+The picker lists only the agents `.steno/config.yaml` records under `agents:` (the ones `steno init --agent` set up)
+that are installed in this editor or on `PATH`, then the clipboard. When none of them is, it offers the clipboard
+alone and its placeholder says which `steno init --agent` keys you can add, naming only agents found on this
+machine. Before the folder's project has loaded, the picker lists every agent found, as before.
+
+The extension remembers the agent per project folder: picking one in one folder of a multi-root workspace leaves
+the others as they were, and a folder with no pick of its own uses the agent an earlier version saved for the
+whole workspace. A saved agent that the folder's config no longer records is dropped, and the next hand-off asks
+again. The status bar shows the agent of the project folder your active editor is in, or of the only project
+folder; with several and no editor in one, it reads **choose agent**, and clicking it asks which folder first.
+
 Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=rzndwb.steno-vscode), or from
 [Open VSX](https://open-vsx.org/extension/rzndwb/steno-vscode) in Cursor, Windsurf, Trae and VSCodium.
 
@@ -21,6 +32,9 @@ problems, and lets you approve a phase or tick a task. It has no model in it. To
 something, it puts one of the [skill calls](agents.md#handing-work-to-the-agent), unsent, in the composer of the agent you have open, else in
 an open New Agent screen, else in the most recent agent, or copies it to the clipboard when there is no
 agent. You read the call and send it.
+
+The `agents:` list in `.steno/config.yaml` does not change what Paseo offers: it never starts an agent, it hands
+the call to agents already running in the workspace.
 
 The plugin carries its own CLI and language server, so the panel works on its own. The agents it hands
 work to run `steno` from the Paseo daemon's `PATH`, so install the CLI where the daemon runs. Get the plugin
@@ -40,6 +54,12 @@ The [Orca plugin](../packages/orca/README.md) adds a **steno** panel to [Orca](h
 sidebar, for the worktree you have focused. It shows the same specs, steering and lint problems, and the
 same approvals. To write, review or run something, it starts the agent you pick in that worktree and types
 one of the [skill calls](agents.md#handing-work-to-the-agent) into its terminal without sending it. When it cannot, it copies the call to the clipboard.
+
+The agents you can pick, for a hand-off, for **New Spec** or for the panel's Agent line, are those `.steno/config.yaml`
+records under `agents:` that Orca can start; a running agent is offered only when it is one of them. An agent saved
+for the worktree that the config no longer records is dropped, and the next hand-off asks again. When the config
+records none Orca can start, the panel says so and names the `steno init --agent` keys to add. Orca has no
+clipboard choice to fall back on, but **New Spec** still opens so you can write the first document yourself.
 
 The plugin carries its own CLI and language server. The agents it starts run `steno` from Orca's `PATH`, so
 install the CLI too. Get the plugin from [Orca's plugin page](https://orca.dev/plugins/rizanw/steno-spec), or from a terminal:

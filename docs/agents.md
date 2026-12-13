@@ -9,6 +9,11 @@ Every agent below can use steno. Name the ones you use to `steno init --agent`, 
 the skills folder of each agent that loads them from a folder of its own. An agent that reads
 `.agents/skills/` itself gets no link.
 
+`steno init` records the keys you give under `agents:` in `.steno/config.yaml`. The VS Code extension
+and the Orca plugin hand work only to the agents recorded there (see [Plugins](plugins.md)), so give the key
+of every agent you use, even one that needs no link. Running `steno init` again adds the keys you name to
+the list.
+
 | Agent | Key | Skills folder | Notes |
 |---|---|---|---|
 | Amp | `amp` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
@@ -98,4 +103,7 @@ folder the agent loads skills from. Set `native: true` if it already reads `.age
 
 The agents the VS Code extension can hand work to are a separate list, in
 [`packages/vscode/src/agents.ts`](../packages/vscode/src/agents.ts): how to find the agent, and how to
-pass it a call. The Paseo plugin needs no such list: it hands work to Paseo's own agents.
+pass it a call. Orca's is [`packages/orca/src/worker/agents.ts`](../packages/orca/src/worker/agents.ts),
+the Orca id that starts each agent. An entry in either list carries the agent's key from `agents.ts` in
+core: the pickers match it against the project's recorded `agents:`, so an entry without that key is
+not offered in a project that records its agents. The Paseo plugin needs no such list: it hands work to Paseo's own agents.

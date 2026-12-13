@@ -121,6 +121,10 @@ function setKey(text: string, key: string, value: unknown): string {
     // note on that item; it belongs to the key, so it moves to the key's line.
     const comment = replaced.endsWith('\n') ? undefined : /^[ \t]+#[^\r\n]*/.exec(text.slice(end))?.[0];
     if (comment && body.includes(eol)) { const nl = body.indexOf(eol); body = body.slice(0, nl) + comment + body.slice(nl); after += comment.length; }
+    // a comment on the key's own line, before a value on the lines below, is inside the replaced text; it stays there
+    const keyEnd = (pair.key as { range?: [number, number, number] }).range![1];
+    const own = node?.range ? /^[ \t]*:[ \t]*(#[^\r\n]*)/.exec(text.slice(keyEnd, node.range[0]))?.[1] : undefined;
+    if (own) { const nl = body.indexOf(eol); body = nl < 0 ? `${body} ${own}` : `${body.slice(0, nl)} ${own}${body.slice(nl)}`; }
     out = text.slice(0, start) + body + text.slice(after);
   }
   // never leave a file steno itself cannot read back

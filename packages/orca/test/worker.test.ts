@@ -380,6 +380,34 @@ describe('the live worker', () => {
       live.dispose();
     });
 
+    it('keeps an agent saved from the panel when a read started before the save finishes after it', async () => {
+      const listeners: (() => void)[] = [];
+      const onChange = (listener: () => void) => { listeners.push(listener); return () => {}; };
+      const fake = await worktree([], undefined, RECORDED, { onChange } as Partial<FolderServer>);
+      const { live, folder, pool, orca } = fake;
+      // the next store read takes what is stored now but answers only when the test lets it
+      const host = (orca as { host: { call: (method: string, params: unknown) => Promise<unknown> } }).host;
+      const call = host.call;
+      let release = () => {};
+      let held = false;
+      host.call = async (method, params) => {
+        if (method !== 'storage.get' || held) return call(method, params);
+        held = true;
+        const answer = await call(method, params);
+        await new Promise<void>(resolve => { release = resolve; });
+        return answer;
+      };
+      writeFileSync(join(folder, '.steno', 'config.yaml'), 'agents:\n  - gemini\n  - claude\n');
+      (pool.serverFor(folder) as { tree?: unknown }).tree = buildTree(loadProject(folder));
+      for (const listener of listeners) listener();
+      await vi.waitFor(() => expect(held).toBe(true));
+      expect(await dispatch(live.handlers, { type: 'steno.submit', form: 'defaultAgent', answers: { agent: 'gemini' } })).toEqual({ done: true });
+      release();
+      await settle();
+      expect((await dispatch(live.handlers, { type: 'steno.panel' })).defaultAgent).toBe('gemini');
+      live.dispose();
+    });
+
     it('changes the saved agent from the panel and hands off to the new one', async () => {
       const { live, calls, store, folder } = await worktree([], 'claude');
       const asked = await dispatch(live.handlers, { type: 'steno.act', key: '', action: 'chooseAgent' });

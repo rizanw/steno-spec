@@ -84,8 +84,10 @@ export function liveHandlers(
   const withAgent = (snapshot: Snapshot): Snapshot => (defaultAgent ? { ...snapshot, defaultAgent } : snapshot);
   // the agents the focused worktree's config lists; `undefined` until its tree arrives
   const recorded = (at: Active | undefined = active) => at?.server.tree?.agents;
-  // each load is numbered: a slower, older read must not draw an agent a newer config already dropped
+  // Each load is numbered, and so is every save and worktree switch: a slower, older read must not draw an agent a
+  // newer config already dropped, nor undo an agent the user saved while it was still in flight.
   let loads = 0;
+  const setAgent = (agent: string | undefined) => { loads++; defaultAgent = agent; refresh(); };
   const loadAgent = async (folder: string) => {
     const mine = ++loads;
     const agent = await savedAgent(orca, folder, recorded());
@@ -99,6 +101,7 @@ export function liveHandlers(
     stream = undefined;
     refresh = () => {};
     failure = undefined;
+    loads++;
     defaultAgent = undefined;
     active = next;
     // a panel left drawing the previous worktree would offer actions on files that are no longer focused
@@ -195,8 +198,7 @@ export function liveHandlers(
           // the first pick in a worktree becomes its agent, as the VS Code extension saves the first one it is given
           if (agent && await savedAgent(orca, active.folder, recorded()) === undefined) {
             await saveAgent(orca, active.folder, agent).catch(() => undefined);
-            defaultAgent = agent;
-            refresh();
+            setAgent(agent);
           }
           if (terminal) {
             const sent = await sendTo(orca, active.workspaceId, terminal, handoff, copy);
@@ -211,8 +213,7 @@ export function liveHandlers(
           if (!launchable(recorded()).length) return noAgent();
           if (!launchable(recorded()).includes(agent)) return { nothing: `Orca cannot start ${agent || 'that agent'} for this project.` };
           await saveAgent(orca, active.folder, agent);
-          defaultAgent = agent;
-          refresh();
+          setAgent(agent);
           return { done: true };
         }
         const { writer, agent } = request.answers;

@@ -43,7 +43,7 @@ export const CONTRACT = {
     SpecTree: {
       protocolVersion: V, notSetUp: opt('true'),
       specs: req({ array: { ref: 'TreeSpec' } }), steering: req({ array: { ref: 'TreeSteering' } }),
-      specsDir: opt('string'), steeringDir: opt('string'),
+      specsDir: opt('string'), steeringDir: opt('string'), agents: opt({ array: 'string' }),
     },
     TreeSpec: {
       name: req('string'),

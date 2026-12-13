@@ -171,6 +171,14 @@ describe('steno lsp: spec tree', () => {
     expect(tree.specs).toEqual([expect.objectContaining({ name: 'demo', phase: 'requirements', documents: ['requirements.md'] })]);
   });
 
+  it('carries the agents .steno/config.yaml records', async () => {
+    const dir = project(true);
+    writeFileSync(join(dir, '.steno', 'config.yaml'), 'agents: [claude]\n');
+    const c = client();
+    await c.initialize({ workspaceFolders: [{ uri: uri(dir), name: 'p' }] });
+    expect((await c.request('steno/specTree')).agents).toEqual(['claude']);
+  });
+
   it('returns an empty tree marked notSetUp when the Client names no root, or the root is not set up', async () => {
     const empty = { protocolVersion: PROTOCOL_VERSION, notSetUp: true, specs: [], steering: [] };
     const none = client();

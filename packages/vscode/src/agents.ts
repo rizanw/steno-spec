@@ -4,6 +4,8 @@ import { findOnPath, type CallForm, type Env } from '@steno/core/host';
 
 export interface AgentAdapter {
   id: string;
+  /** The `steno init --agent` key this adapter starts, matched against the agents a project records. The clipboard has none. */
+  key?: string;
   label: string;
   form: CallForm;
   /** The agent only fills its input box with the call; the user still has to press Enter to send it. */
@@ -17,17 +19,17 @@ export interface Probe { hasExtension(id: string): boolean; env: Env; exists(p: 
 
 /** Every agent we support, in the order the picker shows them. */
 export const ADAPTERS: readonly AgentAdapter[] = [
-  { id: 'copilot', label: 'Copilot Chat', form: 'slash', fillOnly: true,
+  { id: 'copilot', key: 'copilot', label: 'Copilot Chat', form: 'slash', fillOnly: true,
     via: { extension: 'GitHub.copilot-chat', deliver: 'chatCommand' } },
-  { id: 'claude-code', label: 'Claude Code (extension)', form: 'slash', fillOnly: true,
+  { id: 'claude-code', key: 'claude', label: 'Claude Code (extension)', form: 'slash', fillOnly: true,
     via: { extension: 'anthropic.claude-code', deliver: 'uri' } },
-  { id: 'claude', label: 'Claude Code (terminal)', form: 'slash', fillOnly: false,
+  { id: 'claude', key: 'claude', label: 'Claude Code (terminal)', form: 'slash', fillOnly: false,
     via: { program: 'claude', args: call => [call] } },
-  { id: 'codex', label: 'Codex CLI (terminal)', form: 'dollar', fillOnly: false,
+  { id: 'codex', key: 'codex', label: 'Codex CLI (terminal)', form: 'dollar', fillOnly: false,
     via: { program: 'codex', args: call => [call] } },
-  { id: 'gemini', label: 'Gemini CLI (terminal)', form: 'plain', fillOnly: false,
+  { id: 'gemini', key: 'gemini', label: 'Gemini CLI (terminal)', form: 'plain', fillOnly: false,
     via: { program: 'gemini', args: call => ['-i', call] } },
-  { id: 'opencode', label: 'OpenCode (terminal)', form: 'plain', fillOnly: false,
+  { id: 'opencode', key: 'opencode', label: 'OpenCode (terminal)', form: 'plain', fillOnly: false,
     via: { program: 'opencode', args: call => ['--prompt', call] } },
   { id: 'clipboard', label: 'Copy to clipboard', form: 'slash', fillOnly: false, via: 'clipboard' },
 ];

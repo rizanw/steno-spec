@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { buildTree, loadProject } from '@steno/core';
+import { initHint } from '@steno/core/host';
+import { launchable } from '../src/worker/agents.js';
 import { REQUEST_TYPES, type Request } from '../src/shared/messages.js';
 import { answer, dispatch, liveHandlers, stubHandlers, type Handlers } from '../src/worker.js';
 import type { FolderServer, ServerPool } from '@steno/host';
@@ -120,6 +122,9 @@ function liveOrca(focused: string | null, paths = ['/nowhere/a', '/nowhere/b'], 
   };
   return { orca: orca as never, posts, calls, store, focus: (id: string) => changed?.({ context: { workspaceId: id } }) };
 }
+
+/** A config recording the agents most tests hand work to. */
+const RECORDED = 'agents:\n  - claude\n  - codex\n  - gemini\n';
 
 const STATE = 'name: a\ntitle: Alpha\nkind: feature\nmode: gated\nphase: execute\ncreated: 2026-01-01\n';
 
@@ -265,7 +270,7 @@ describe('the live worker', () => {
 
   it('asks which agent takes a hand-off and starts it only once one is picked', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'steno-orca-worker-'));
-    const files = { '.steno/config.yaml': '', '.steno/specs/a/spec.yaml': STATE, '.steno/specs/a/tasks.md': '# T\n\n- [ ] 1. One\n' };
+    const files = { '.steno/config.yaml': RECORDED, '.steno/specs/a/spec.yaml': STATE, '.steno/specs/a/tasks.md': '# T\n\n- [ ] 1. One\n' };
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(join(folder, ...path.split('/'), '..'), { recursive: true });
       writeFileSync(join(folder, ...path.split('/')), text);
@@ -284,7 +289,7 @@ describe('the live worker', () => {
 
   it('offers an agent already running in the worktree and types the hand-off into it, starting nothing', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'steno-orca-worker-'));
-    const files = { '.steno/config.yaml': '', '.steno/specs/a/spec.yaml': STATE, '.steno/specs/a/tasks.md': '# T\n\n- [ ] 1. One\n' };
+    const files = { '.steno/config.yaml': RECORDED, '.steno/specs/a/spec.yaml': STATE, '.steno/specs/a/tasks.md': '# T\n\n- [ ] 1. One\n' };
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(join(folder, ...path.split('/'), '..'), { recursive: true });
       writeFileSync(join(folder, ...path.split('/')), text);
@@ -304,17 +309,18 @@ describe('the live worker', () => {
 
   describe('with a default agent', () => {
     /** A worktree with one open task, its live worker, and an Orca store and agent list as given. */
-    async function worktree(running: object[] = [], agent?: string) {
+    async function worktree(running: object[] = [], agent?: string, config = RECORDED, server: Partial<FolderServer> = {}) {
       const folder = mkdtempSync(join(tmpdir(), 'steno-orca-worker-'));
-      const files = { '.steno/config.yaml': '', '.steno/specs/a/spec.yaml': STATE, '.steno/specs/a/tasks.md': '# T\n\n- [ ] 1. One\n' };
+      const files = { '.steno/config.yaml': config, '.steno/specs/a/spec.yaml': STATE, '.steno/specs/a/tasks.md': '# T\n\n- [ ] 1. One\n' };
       for (const [path, text] of Object.entries(files)) {
         mkdirSync(join(folder, ...path.split('/'), '..'), { recursive: true });
         writeFileSync(join(folder, ...path.split('/')), text);
       }
       const fake = liveOrca('w1', [folder, folder], running, agent ? { defaultAgents: { [folder]: agent } } : {});
-      const live = liveHandlers(fake.orca, fakePool({ tree: buildTree(loadProject(folder)) }).pool, noCli);
+      const { pool } = fakePool({ tree: buildTree(loadProject(folder)), ...server });
+      const live = liveHandlers(fake.orca, pool, noCli);
       await settle();
-      return { ...fake, folder, live };
+      return { ...fake, folder, live, pool };
     }
     const runTask = (live: { handlers: Parameters<typeof dispatch>[0] }) => dispatch(live.handlers, { type: 'steno.act', key: 'task:a/T1', action: 'run' });
 
@@ -352,6 +358,107 @@ describe('the live worker', () => {
       const { live, calls } = await worktree(running, 'claude');
       expect(await runTask(live)).toEqual({ form: 'agentPick', key: 'task:a/T1', choices: ['claude'], running: [{ terminalId: 't7', agent: 'claude', title: 'A' }] });
       expect(calls.filter(c => c.method === 'agent.launch')).toEqual([]);
+      live.dispose();
+    });
+
+    it('drops a saved agent the config does not record and offers only the recorded ones, running or new', async () => {
+      const running = [
+        { terminalId: 't7', title: 'A', agent: 'claude', state: 'waiting', stateStartedAt: 0 },
+        { terminalId: 't8', title: 'B', agent: 'codex', state: 'waiting', stateStartedAt: 0 },
+      ];
+      const { live, calls } = await worktree(running, 'claude', 'agents:\n  - codex\n');
+      expect(await runTask(live)).toEqual({ form: 'agentPick', key: 'task:a/T1', choices: ['codex'], running: [{ terminalId: 't8', agent: 'codex', title: 'B' }] });
+      expect(await dispatch(live.handlers, { type: 'steno.act', key: '', action: 'chooseAgent' })).toEqual({ form: 'defaultAgent', choices: ['codex'] });
+      expect(await dispatch(live.handlers, { type: 'steno.act', key: '', action: 'newSpec' })).toEqual({ form: 'newSpec', choices: ['codex'] });
+      expect(calls.filter(c => c.method === 'agent.launch')).toEqual([]);
+      live.dispose();
+    });
+
+    it('refuses a pick or a default the config does not record, even when Orca could start it', async () => {
+      const running = [{ terminalId: 't7', title: 'A', agent: 'claude', state: 'waiting', stateStartedAt: 0 }];
+      const { live, calls, store } = await worktree(running, undefined, 'agents:\n  - codex\n');
+      const submit = (form: string, answers: object) => dispatch(live.handlers, { type: 'steno.submit', form, key: 'task:a/T1', answers } as never);
+      expect(await submit('agentPick', { action: 'run', agent: 'claude' })).toHaveProperty('nothing');
+      expect(await submit('agentPick', { action: 'run', terminal: 't7' })).toHaveProperty('nothing');
+      expect(await submit('defaultAgent', { agent: 'claude' })).toHaveProperty('nothing');
+      expect(calls.filter(c => c.method === 'agent.launch' || c.method === 'terminal.sendText')).toEqual([]);
+      expect(store.get('defaultAgents')).toBeUndefined();
+      live.dispose();
+    });
+
+    it('names the agents to set up when the config records none Orca can start, and still opens New Spec', async () => {
+      const { live, calls } = await worktree([], 'claude', 'agents:\n  - cline\n');
+      const hint = initHint(launchable());
+      expect(await runTask(live)).toEqual({ nothing: hint });
+      expect(await dispatch(live.handlers, { type: 'steno.act', key: '', action: 'chooseAgent' })).toEqual({ nothing: hint });
+      expect(await dispatch(live.handlers, { type: 'steno.act', key: '', action: 'newSpec' })).toEqual({ form: 'newSpec', choices: [], hint });
+      expect(await dispatch(live.handlers, { type: 'steno.submit', form: 'defaultAgent', answers: { agent: 'claude' } })).toEqual({ nothing: hint });
+      expect(calls.filter(c => c.method === 'agent.launch')).toEqual([]);
+      live.dispose();
+    });
+
+    it('saves nothing when the picked terminal runs an agent the config does not record', async () => {
+      const running = [{ terminalId: 't7', title: 'A', agent: 'gemini', state: 'waiting', stateStartedAt: 0 }];
+      const { live, calls, store } = await worktree(running, undefined, 'agents:\n  - claude\n');
+      const answers = { action: 'run', agent: 'claude', terminal: 't7' };
+      expect(await dispatch(live.handlers, { type: 'steno.submit', form: 'agentPick', key: 'task:a/T1', answers } as never)).toEqual({ nothing: 'This project does not record gemini.' });
+      expect(store.get('defaultAgents')).toBeUndefined();
+      expect(calls.filter(c => c.method === 'terminal.sendText')).toEqual([]);
+      live.dispose();
+    });
+
+    it('offers every agent Orca can start and keeps the saved one when the config lists no agents', async () => {
+      const { live } = await worktree([], 'claude', 'specsDir: .steno/specs\n');
+      expect(await dispatch(live.handlers, { type: 'steno.act', key: '', action: 'chooseAgent' })).toEqual({ form: 'defaultAgent', choices: launchable() });
+      expect((await dispatch(live.handlers, { type: 'steno.panel' })).defaultAgent).toBe('claude');
+      live.dispose();
+    });
+
+    it('refuses New Spec handing the first document to an agent the config does not record', async () => {
+      const { live, calls } = await worktree([], undefined, 'agents:\n  - codex\n');
+      const answers = { kind: 'feature', name: 'b', title: '', description: '', writer: 'agent', agent: 'claude' };
+      expect(await dispatch(live.handlers, { type: 'steno.submit', form: 'newSpec', answers } as never)).toEqual({ nothing: 'This project does not record claude.' });
+      expect(calls.filter(c => c.method === 'agent.launch')).toEqual([]);
+      live.dispose();
+    });
+
+    it('reads the saved agent again when the config\'s agents change', async () => {
+      const listeners: (() => void)[] = [];
+      const onChange = (listener: () => void) => { listeners.push(listener); return () => {}; };
+      const { live, folder, pool } = await worktree([], 'claude', RECORDED, { onChange } as Partial<FolderServer>);
+      expect((await dispatch(live.handlers, { type: 'steno.panel' })).defaultAgent).toBe('claude');
+      writeFileSync(join(folder, '.steno', 'config.yaml'), 'agents:\n  - codex\n');
+      (pool.serverFor(folder) as { tree?: unknown }).tree = buildTree(loadProject(folder));
+      for (const listener of listeners) listener();
+      await vi.waitFor(async () => expect((await dispatch(live.handlers, { type: 'steno.panel' })).defaultAgent).toBeUndefined());
+      live.dispose();
+    });
+
+    it('keeps an agent saved from the panel when a read started before the save finishes after it', async () => {
+      const listeners: (() => void)[] = [];
+      const onChange = (listener: () => void) => { listeners.push(listener); return () => {}; };
+      const fake = await worktree([], undefined, RECORDED, { onChange } as Partial<FolderServer>);
+      const { live, folder, pool, orca } = fake;
+      // the next store read takes what is stored now but answers only when the test lets it
+      const host = (orca as { host: { call: (method: string, params: unknown) => Promise<unknown> } }).host;
+      const call = host.call;
+      let release = () => {};
+      let held = false;
+      host.call = async (method, params) => {
+        if (method !== 'storage.get' || held) return call(method, params);
+        held = true;
+        const answer = await call(method, params);
+        await new Promise<void>(resolve => { release = resolve; });
+        return answer;
+      };
+      writeFileSync(join(folder, '.steno', 'config.yaml'), 'agents:\n  - gemini\n  - claude\n');
+      (pool.serverFor(folder) as { tree?: unknown }).tree = buildTree(loadProject(folder));
+      for (const listener of listeners) listener();
+      await vi.waitFor(() => expect(held).toBe(true));
+      expect(await dispatch(live.handlers, { type: 'steno.submit', form: 'defaultAgent', answers: { agent: 'gemini' } })).toEqual({ done: true });
+      release();
+      await settle();
+      expect((await dispatch(live.handlers, { type: 'steno.panel' })).defaultAgent).toBe('gemini');
       live.dispose();
     });
 

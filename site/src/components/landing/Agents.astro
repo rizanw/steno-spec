@@ -20,7 +20,8 @@ const editors: { name: string; href: string; what: string; also?: { store: strin
     <h2 id="agents-title">Runs in the agent you already use</h2>
     <p class="lead">steno comes as a set of skills, and these agents can load them:</p>
     <ul class="names">
-      {agents.map(name => <li>{name}</li>)}
+      {agents.shown.map(name => <li>{name}</li>)}
+      {agents.more > 0 && <li><a href="/docs/agents/#supported-agents">and {agents.more} more</a></li>}
     </ul>
     <p class="lead">Using an agent that isn’t listed? steno also writes its instructions to <code>AGENTS.md</code>, a file most coding agents read on their own.</p>
     <p class="more"><a class="go" href="/docs/agents/#supported-agents">Agent keys and skills folders</a></p>
@@ -50,6 +51,7 @@ const editors: { name: string; href: string; what: string; also?: { store: strin
   .lead { margin: 1rem 0 0; color: var(--sl-color-gray-2); line-height: 1.6; max-width: 46ch; }
   .names { list-style: none; padding: 0; margin: 1rem 0 1.25rem; display: flex; flex-wrap: wrap; gap: 0.35rem 0; color: var(--sl-color-white); font-weight: 700; font-size: var(--sl-text-lg); }
   .names li { margin: 0; }
+  .names a { color: var(--sl-color-text-accent); text-underline-offset: 0.2em; }
   .names li:not(:last-child)::after { content: '·'; color: var(--sl-color-accent); margin-inline: 0.6rem; font-weight: 400; }
   h3 { margin: 0; color: var(--sl-color-white); font-size: var(--sl-text-2xl); font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
   .editors { list-style: none; padding: 0; margin: 0.75rem 0 0; }

@@ -30,7 +30,7 @@ function Panel() {
   const [refusal, setRefusal] = useState<StructuredError | undefined>(undefined);
   const [confirm, setConfirm] = useState<{ key: string; target: ReopenTarget } | undefined>(undefined);
   // a form the worker asked for: which one, the row and action it answers, and the agents it offers
-  const [asked, setAsked] = useState<{ form: Exclude<Form, 'reopenConfirm'>; key: string; action: string; choices: string[]; running: RunningAgent[] } | undefined>(undefined);
+  const [asked, setAsked] = useState<{ form: Exclude<Form, 'reopenConfirm'>; key: string; action: string; choices: string[]; running: RunningAgent[]; hint?: string } | undefined>(undefined);
   // an action that got no answer: its name, and whether the rows have been redrawn from steno since
   const [unknown, setUnknown] = useState<{ label: string; fresh: boolean } | undefined>(undefined);
 
@@ -60,7 +60,7 @@ function Panel() {
     const target = 'form' in result && result.form === 'reopenConfirm' ? reopenTarget(rowsRef.current.find(r => r.key === key)) : undefined;
     setConfirm(target ? { key, target } : undefined);
     const form = 'form' in result && result.form !== 'reopenConfirm' ? result : undefined;
-    setAsked(form ? { form: form.form as Exclude<Form, 'reopenConfirm'>, key: form.key ?? key, action, choices: form.choices ?? [], running: form.running ?? [] } : undefined);
+    setAsked(form ? { form: form.form as Exclude<Form, 'reopenConfirm'>, key: form.key ?? key, action, choices: form.choices ?? [], running: form.running ?? [], hint: form.hint } : undefined);
   }, []);
   // The last snapshot stays drawn while this asks for the tree as it is now; a failed ask leaves the bar's Retry.
   const refetch = useCallback(async (label: string) => {
@@ -160,7 +160,7 @@ function Panel() {
           {unknown.fresh ? null : <div class="bar-actions"><button type="button" class="bar-button" onClick={() => void refetch(unknown.label)}><Icon name="RefreshCw" size={13} />Retry</button></div>}
         </div>
       ) : null}
-      {asked?.form === 'newSpec' ? <NewSpecForm agents={asked.choices} onSubmit={answers => void submit(answers)} onCancel={cancel} /> : null}
+      {asked?.form === 'newSpec' ? <NewSpecForm agents={asked.choices} hint={asked.hint} onSubmit={answers => void submit(answers)} onCancel={cancel} /> : null}
       {asked?.form === 'setUp' ? <SetUpPick agents={asked.choices} onSubmit={answers => void submit(answers)} onCancel={cancel} /> : null}
       {asked?.form === 'defaultAgent' ? (
         <DefaultAgentPick agents={asked.choices} current={snapshot.defaultAgent} onSubmit={answers => void submit(answers)} onCancel={cancel} />

@@ -21,8 +21,8 @@
     "@steno/core": "workspace:*",
     "@steno/host": "workspace:*",
     "esbuild": "^0.28.2",
-    "lucide": "^1.83.0",
-    "preact": "^11.2.0",
+    "lucide": "^1.88.0",
+    "preact": "^11.3.0",
     "steno-spec": "workspace:*"
   }
 }

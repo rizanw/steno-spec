@@ -11,7 +11,7 @@ const facts: SiteFacts = {
     { file: 'docs/cli.md', url: '/cli/', title: 'CLI reference' },
   ],
   install: 'npm install -g steno-spec', init: 'steno init', packageName: 'steno-spec', repo: 'https://github.com/o/r',
-  agents: ['Claude Code', 'Cursor'], stages: ['Requirements', 'Design', 'Tasks', 'Execute'], faqQuestions: ["Why isn't it a plugin?"],
+  agents: ['Claude Code', 'Cursor'], moreAgents: 0, stages: ['Requirements', 'Design', 'Tasks', 'Execute'], faqQuestions: ["Why isn't it a plugin?"],
 };
 
 const nav = '<a href="/getting-started/">Getting started</a><a href="/cli/#top">CLI reference</a>';
@@ -135,6 +135,8 @@ describe('checkSite', () => {
     expect(check(good(), [], { ...facts, init: 'steno init --agent x' })).toEqual([{ target: '/', cause: expect.stringContaining('steno init --agent x') }]);
     expect(check(good(), [], { ...facts, stages: [...facts.stages, 'Ship'] })).toEqual([{ target: '/', cause: expect.stringContaining('Ship') }]);
     expect(check(good(), [], { ...facts, agents: [...facts.agents, 'Zed'] })).toEqual([{ target: '/', cause: expect.stringContaining('Zed') }]);
+    expect(check(good(), [], { ...facts, moreAgents: 3 })).toEqual([{ target: '/', cause: expect.stringContaining('and 3 more') }]);
+    expect(check(edit('index.html', /<li>Cursor<\/li>/, '<li>Cursor</li><li><a href="/cli/">and 3 more</a></li>'), [], { ...facts, moreAgents: 3 })).toEqual([]);
   });
 
   it('names a link the landing page lost', () => {

@@ -11,7 +11,8 @@ export interface SidebarPage { file: string; url: string; title: string }
 /** What the sources say the site must show, read by the same parsers the build uses. */
 export interface SiteFacts {
   sidebar: SidebarPage[]; install: string; init: string; packageName: string; repo: string;
-  agents: string[]; stages: string[]; faqQuestions: string[];
+  /** The agents the landing page names, and how many more of the docs table it counts instead of naming. */
+  agents: string[]; moreAgents: number; stages: string[]; faqQuestions: string[];
 }
 
 interface Built { url: string; text: string; hrefs: string[]; ids: Set<string>; title: string; meta: Map<string, string>; canonical: string; redirect?: string }
@@ -164,7 +165,7 @@ function checkContent(distDir: string, byUrl: Map<string, Built>, indexed: Built
   const home = byUrl.get('/');
   if (!home) fail('/', 'no landing page');
   else {
-    const said = [['install command', expect.install], ['setup command', expect.init], ...expect.stages.map(s => ['stage', s]), ...expect.agents.map(a => ['agent', a])];
+    const said = [['install command', expect.install], ['setup command', expect.init], ...expect.stages.map(s => ['stage', s]), ...expect.agents.map(a => ['agent', a]), ...(expect.moreAgents > 0 ? [['agent count', `and ${expect.moreAgents} more`]] : [])];
     for (const [what, value] of said) if (!home.text.includes(squash(value))) fail('/', `does not show the ${what} "${value}"`);
     const npm = `https://www.npmjs.com/package/${expect.packageName}`;
     for (const href of [...sidebar.map(d => d.url), expect.repo, npm]) if (!links(home, href)) fail('/', `no link to ${href}`);

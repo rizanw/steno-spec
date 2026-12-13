@@ -83,6 +83,12 @@
       "steeringDir": {
         "type": "string",
         "optional": true
+      },
+      "agents": {
+        "type": {
+          "array": "string"
+        },
+        "optional": true
       }
     },
     "TreeSpec": {

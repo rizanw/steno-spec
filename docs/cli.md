@@ -51,10 +51,10 @@ steno init --agent claude,codex,cursor
 
 | Option | Default | What it does |
 |---|---|---|
-| `-a, --agent <keys>` | `claude,codex` | Which agents to set up, separated by commas. Choose from `claude`, `codex`, `opencode`, `antigravity`, `cursor`, `copilot`, `gemini`, `kiro`. |
+| `-a, --agent <keys>` | `claude,codex` | Which agents to set up, separated by commas. `steno init --list-agents` prints the keys. |
 | `--copy` | off | Copies the skills into each agent's folder instead of linking to them. steno does this on its own when links aren't allowed, for example on Windows without Developer Mode. |
 | `--no-agents-md` | off | Leaves `AGENTS.md` alone. Normally steno adds a short block to it so every agent knows the project uses steno. |
-| `--list-agents` | off | Prints the agents `init` can set up, one key and name per line, and exits without touching anything. |
+| `--list-agents` | off | Prints the agents `init` can set up, one per line with its key, its name and the folder it loads skills from, and exits without touching anything. `--json` gives the key and name of each. |
 
 **Good to know**
 

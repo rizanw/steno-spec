@@ -79,7 +79,10 @@ function byCreated(a: SpecEntry, b: SpecEntry): number {
   return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
 }
 
-/** The spec tree of a snapshot; `notSetUp` is set when the snapshot is not set up, else the configured folders relative to the root. */
+/**
+ * The spec tree of a snapshot; `notSetUp` is set when the snapshot is not set up, else the configured folders relative
+ * to the root and the agents the config records, as written: a host filters them, so an unknown key is kept here.
+ */
 export function buildTree(snap: ProjectSnapshot): SpecTree {
   const tree: SpecTree = {
     protocolVersion: PROTOCOL_VERSION,
@@ -90,5 +93,6 @@ export function buildTree(snap: ProjectSnapshot): SpecTree {
   const rel = (dir: string) => relative(snap.root, resolve(snap.root, dir)).split(sep).join('/');
   tree.specsDir = rel(snap.config.specsDir);
   tree.steeringDir = rel(snap.config.steeringDir);
+  tree.agents = [...snap.config.agents];
   return tree;
 }

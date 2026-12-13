@@ -43,9 +43,17 @@ test('a spec document opens in the Markdown Editor, and a task in the Text Edito
   const uri = demoDoc('design.md');
   await vscode.commands.executeCommand('steno.open', uri);
   const tab = await waitFor('the document to open', () => vscode.window.tabGroups.activeTabGroup.activeTab);
-  assert.ok(tab.input instanceof vscode.TabInputCustom, 'a document opens in a custom editor');
-  assert.equal(tab.input.viewType, 'vscode.markdown.editor');
-  assert.equal(tab.input.uri.toString(), uri.toString());
+  // The oldest supported VS Code has no Markdown Editor yet, so there the document opens in the Text Editor.
+  const markdown = vscode.extensions.getExtension('vscode.markdown-language-features')?.packageJSON as
+    { contributes?: { customEditors?: { viewType?: string }[] } } | undefined;
+  if (markdown?.contributes?.customEditors?.some(editor => editor.viewType === 'vscode.markdown.editor')) {
+    assert.ok(tab.input instanceof vscode.TabInputCustom, 'a document opens in a custom editor');
+    assert.equal(tab.input.viewType, 'vscode.markdown.editor');
+    assert.equal(tab.input.uri.toString(), uri.toString());
+  } else {
+    assert.ok(tab.input instanceof vscode.TabInputText, 'without a Markdown Editor the document opens as text');
+    assert.equal(tab.input.uri.toString(), uri.toString());
+  }
   await vscode.commands.executeCommand('workbench.action.closeAllEditors');
   // a task's line only means something in the Text Editor
   await vscode.commands.executeCommand('steno.open', demoDoc('tasks.md'), 3);

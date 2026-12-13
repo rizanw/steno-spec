@@ -35,10 +35,10 @@ describe('the manifest and source', () => {
     expect(manifest.devDependencies['steno-spec']).toBe('workspace:*');
   });
 
-  it('supports VS Code 1.125 and later, with typings pinned to the same release', () => {
-    expect(manifest.engines.vscode).toBe('^1.125.0');
+  it('supports VS Code 1.110 and later, with typings pinned to the same release', () => {
+    expect(manifest.engines.vscode).toBe('^1.110.0');
     // equal, so the extension can never compile against an API the oldest supported editor lacks
-    expect(manifest.devDependencies['@types/vscode']).toBe('1.125.0');
+    expect(manifest.devDependencies['@types/vscode']).toBe('1.110.0');
   });
 
   it('runs on the extension host alone: no browser entry, no virtual workspaces', () => {

@@ -13,12 +13,13 @@ a new terminal, or the clipboard for anything else.
 The picker lists only the agents `.steno/config.yaml` records under `agents:` (the ones `steno init --agent` set up)
 that are installed in this editor or on `PATH`, then the clipboard. When none of them is, it offers the clipboard
 alone and its placeholder says which `steno init --agent` keys you can add, naming only agents found on this
-machine. Before the folder's project has loaded, the picker lists every agent found, as before.
+machine; that clipboard pick is not remembered, so the picker comes back once you set up an agent. Before the
+folder's project has loaded, or when its config has no `agents:` list, the picker lists every agent found.
 
 The extension remembers the agent per project folder: picking one in one folder of a multi-root workspace leaves
 the others as they were, and a folder with no pick of its own uses the agent an earlier version saved for the
-whole workspace. A saved agent that the folder's config no longer records is dropped, and the next hand-off asks
-again. The status bar shows the agent of the project folder your active editor is in, or of the only project
+whole workspace. A saved agent that the folder's config no longer records, or that is no longer installed, is
+dropped, and the next hand-off asks again. The status bar shows the agent of the project folder your active editor is in, or of the only project
 folder; with several and no editor in one, it reads **choose agent**, and clicking it asks which folder first.
 
 Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=rzndwb.steno-vscode), or from
@@ -58,7 +59,8 @@ one of the [skill calls](agents.md#handing-work-to-the-agent) into its terminal 
 The agents you can pick, for a hand-off, for **New Spec** or for the panel's Agent line, are those `.steno/config.yaml`
 records under `agents:` that Orca can start; a running agent is offered only when it is one of them. An agent saved
 for the worktree that the config no longer records is dropped, and the next hand-off asks again. When the config
-records none Orca can start, the panel says so and names the `steno init --agent` keys to add. Orca has no
+records none Orca can start, the panel says so and names the `steno init --agent` keys to add. A config with no
+`agents:` list offers every agent Orca can start. Orca has no
 clipboard choice to fall back on, but **New Spec** still opens so you can write the first document yourself.
 
 The plugin carries its own CLI and language server. The agents it starts run `steno` from Orca's `PATH`, so

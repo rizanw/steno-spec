@@ -3,11 +3,13 @@
 import { AGENTS } from '../agent-table.js';
 
 /**
- * The keys of `startable` that `recorded` lists, in `startable`'s order. `undefined` when nothing is recorded yet
- * (no tree has arrived), which a host reads as "offer what it offered before the project recorded agents".
+ * The keys of `startable` that `recorded` lists, in `startable`'s order. `undefined` when nothing is recorded (no tree
+ * has arrived, or the config lists no agents), which a host reads as "offer every agent it can start".
  */
 export function offeredKeys(recorded: string[] | undefined, startable: string[]): string[] | undefined {
-  if (!recorded) return undefined;
+  // `steno init` always records at least one agent, so an empty list means a config written before agents were
+  // recorded, by hand, or with a bad `agents:` value; refusing every agent there would leave the user no way to hand off.
+  if (!recorded?.length) return undefined;
   const listed = new Set(recorded);
   return startable.filter(k => listed.has(k));
 }

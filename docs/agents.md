@@ -12,7 +12,8 @@ the skills folder of each agent that loads them from a folder of its own. An age
 `steno init` records the keys you give under `agents:` in `.steno/config.yaml`. The VS Code extension
 and the Orca plugin hand work only to the agents recorded there (see [Plugins](plugins.md)), so give the key
 of every agent you use, even one that needs no link. Running `steno init` again adds the keys you name to
-the list.
+the list. A config with no `agents:` list, such as one written by an older steno, lets them offer every agent
+they can start.
 
 | Agent | Key | Skills folder | Notes |
 |---|---|---|---|

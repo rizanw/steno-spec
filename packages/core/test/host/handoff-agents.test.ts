@@ -13,7 +13,10 @@ describe('offeredKeys', () => {
 
   it('gives an empty list when no recorded key can be started', () => {
     expect(offeredKeys(['cursor'], ['claude', 'codex'])).toEqual([]);
-    expect(offeredKeys([], ['claude'])).toEqual([]);
+  });
+
+  it('gives undefined when the config lists no agents, so a project set up without the list still hands off', () => {
+    expect(offeredKeys([], ['claude'])).toBeUndefined();
   });
 });
 

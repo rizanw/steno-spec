@@ -182,7 +182,7 @@ describe('hand-off', () => {
 
   it('offers only the recorded agents Orca can start, in steno order, and all of them while the list is not known', () => {
     expect(launchable(['gemini', 'no-such-agent', 'claude'])).toEqual(['claude', 'gemini']);
-    expect(launchable([])).toEqual([]);
+    expect(launchable([])).toEqual(launchable());
     expect(launchable(undefined)).toEqual(launchable());
   });
 

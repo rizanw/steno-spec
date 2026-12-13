@@ -34,11 +34,11 @@ describe('default agent', () => {
     expect(store.get('defaultAgents')).toEqual({ '/w/a': 'gemini', '/w/b': 'codex' });
   });
 
-  it('reads an agent the project no longer records as none, and keeps it while the list is not known', async () => {
+  it('reads an agent the project no longer records as none, and keeps it while the config lists none or the list is not known', async () => {
     const { orca } = fakeStore({ defaultAgents: { '/w/a': 'claude' } });
     expect(await savedAgent(orca, '/w/a', ['claude', 'codex'])).toBe('claude');
     expect(await savedAgent(orca, '/w/a', ['codex'])).toBeUndefined();
-    expect(await savedAgent(orca, '/w/a', [])).toBeUndefined();
+    expect(await savedAgent(orca, '/w/a', [])).toBe('claude');
     expect(await savedAgent(orca, '/w/a', undefined)).toBe('claude');
   });
 

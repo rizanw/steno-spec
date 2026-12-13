@@ -103,9 +103,7 @@ STEERING
   or on request.
 - **Lint findings** show up on their line in the editor and in the Problems panel, for every spec and
   steering file, while you or your agent edit.
-- **Approve** sits on the document being approved, so you approve with it in view; it is also in the
-  spec's right-click menu. **Mark Done** and **Reopen** sit on the task rows. If lint
-  reports errors, approving is refused and the findings are listed.
+- **Approve** sits on the document being approved, so you approve with it in view. It's also in the spec's right-click menu. **Mark Done** and **Reopen** sit on the task rows. If lint reports errors, approving is refused and the findings are listed.
 - **Reopen Spec** is in a finished spec's right-click menu, for when you want to add tasks to it. A
   finished spec that already has new, unticked tasks is back in execution without it.
 - **Right-click** any spec, task or folder row to see every action it offers, the buttons on the row
@@ -119,14 +117,13 @@ never contains your files.
 
 | Action | Where | What the agent is asked to do |
 |---|---|---|
-| **Write** or **Revise** the phase, such as **Write Design** | a spec that isn't in execute yet; Revise once the phase's document is filled in | write the brief, requirements, design or tasks |
+| **Write** or **Revise** the phase, such as **Write Design** | a spec that isn't in execute yet (Revise once the phase's document is filled in) | write the brief, requirements, design or tasks |
 | **Review** the phase, such as **Review Tasks** or **Review Drift** | a spec in requirements, design or tasks, or a finished one | review that stage with fresh eyes, or check a finished spec for drift |
 | **Run Task** | an open task, in the tree or in the lens above it in `tasks.md` | do that task |
 | **Run Next Task** | a spec in execute | do its next open task |
 | **Generate Steering** | the Steering view | write the steering files |
 
-Pick your agent once per project folder with **steno: Choose Coding Agent**, or from the status bar,
-which shows the agent of the folder your active editor is in. The list shows the agents found on your machine:
+Pick your agent once per project folder with **steno: Choose Coding Agent**, or from the status bar, which shows the agent of the folder your active editor is in. The list shows the agents you set up with `steno init --agent` that are installed on your machine, then the clipboard. A project set up by an older steno, with no `agents:` list in `.steno/config.yaml`, lists every agent found:
 
 | Agent | How the call arrives |
 |---|---|
@@ -134,16 +131,15 @@ which shows the agent of the folder your active editor is in. The list shows the
 | Claude Code, Codex CLI, Gemini CLI, OpenCode (terminal) | started in a new terminal in the project folder |
 | Copy to clipboard | always available, and used whenever a call can't be delivered |
 
-A terminal agent that steno started is still running? Running a task or writing a phase asks whether
-to send the call to it or start a new one. A new session starts with a clean context; the running
-one keeps what it has read. Reviews and steering always start a new session, so a review never sees
-the conversation that wrote what it checks.
+If a terminal agent that steno started is still running, running a task or writing a phase asks whether to send the call to it or start a new one. A new session starts with a clean context, while the running one keeps what it has read. Reviews and steering always start a new session, so a review never sees the conversation that wrote what it checks.
 
 ## Requirements
 
-VS Code 1.110 or later, on macOS, Linux or Windows. The bundled server and CLI are the `steno-spec`
-release that matches the extension's version, and they run on the editor's own Node. The extension
-never looks for a `steno` on your PATH or in your `node_modules`.
+VS Code 1.110 or later, on macOS, Linux or Windows. The bundled server and CLI are the `steno-spec` release that matches the extension's version, and they run on the editor's own Node. The extension uses those for everything it shows and does. Once you trust the workspace, it also runs `steno --version` from your PATH, the `steno` your agents call, and warns when it is missing or does not match.
+
+When a folder's skills are older than the extension's, a warning offers **Refresh skills**, which runs
+`steno update` with the bundled CLI. A skill you edited is never overwritten: the warning names it and the
+`--force` command to run yourself.
 
 In a Restricted Mode workspace, the tree, the diagnostics and the task actions work as usual. Handing
 work to an agent, choosing the agent and setting up steno wait until you trust the folder.

@@ -10,7 +10,7 @@ For anything bigger than a small fix, open an issue first so we can agree on the
 
 ## Build from source
 
-Needs Node ≥ 22 and pnpm.
+Needs Node 22 or later, and pnpm.
 
 ```bash
 git clone https://github.com/rizanw/steno-spec.git
@@ -32,7 +32,7 @@ To use your local build as the `steno` command:
 pnpm build && pnpm test && pnpm lint:skills
 ```
 
-The build comes first because the CLI and language server tests start the built `steno` command; against a stale build they fail or test old code.
+The build comes first because the CLI and language server tests start the built `steno` command. Against a stale build they fail or test old code.
 
 Keep a pull request to one topic, with its tests and docs in the same change. A fix and an unrelated cleanup are easier to review, and to revert, as two pull requests.
 
@@ -65,12 +65,12 @@ Please leave version numbers alone. A release bumps every package together and i
 | Package | What it is |
 |---|---|
 | `packages/core` | parsers, EARS lint, traceability, context packets, state, the JSON contract |
-| `packages/host` | the Node side a host shares: starting the bundled CLI and language server, one server per folder, the instruction-file watcher and the agents' `steno` check; its pure rules live in `@steno/core/host` |
-| `packages/cli` | the `steno` command and the `steno lsp` language server, a thin layer over core; every command takes `--json` |
+| `packages/host` | the Node side a host shares: starting the bundled CLI and language server, one server per folder, the instruction-file watcher and the agents' `steno` check. Its pure rules live in `@steno/core/host`. |
+| `packages/cli` | the `steno` command and the `steno lsp` language server, a thin layer over core. Every command takes `--json`. |
 | `packages/skills` | the seven `steno-*` skills and the reviewer personas |
-| `packages/vscode` | the VS Code extension; it bundles its own copy of the CLI and language server |
-| `packages/paseo` | the Paseo plugin; it also bundles its own copy of the CLI and language server |
-| `packages/orca` | the Orca plugin; it also bundles its own copy of the CLI and language server |
+| `packages/vscode` | the VS Code extension, which bundles its own copy of the CLI and language server |
+| `packages/paseo` | the Paseo plugin, which also bundles its own copy of the CLI and language server |
+| `packages/orca` | the Orca plugin, which also bundles its own copy of the CLI and language server |
 
 Adding an agent is one line in [`packages/core/src/agents.ts`](packages/core/src/agents.ts).
 
@@ -90,9 +90,9 @@ These are the rules in the code that keep those promises. Changes are easier to 
 1. **The CLI thinks, the agent reads a slice.** Scaffolding, validation, traceability, state and context assembly belong in the CLI, where they cost zero tokens. The agent only sees a compact packet.
 2. **Stable IDs everywhere.** `R1`, `R1.2`, `D-auth`, `T3.1`. Agents reference by ID instead of re-quoting prose.
 3. **Thin skills.** Every `SKILL.md` stays under 80 lines and 1200 tokens (`pnpm lint:skills`), is written in outcome terms, and never names a harness's tools: "run `steno next`", not "use the Edit tool". Detail goes in `steno <cmd> --help` or a file the skill loads only when needed.
-4. **One canonical skills folder.** Skills live in `.agents/skills/`; `steno init` links or copies them into each agent's own path. No per-agent prompt forks.
+4. **One canonical skills folder.** Skills live in `.agents/skills/`, and `steno init` links or copies them into each agent's own path. No per-agent prompt forks.
 5. **Review never runs in the context that wrote the document.** Reviewers see only the `steno review` packet. If the harness cannot start a sub-agent, the skill stops instead.
-6. **Core is a library.** Anything that needs spec data calls core or `steno --json`; nothing re-implements parsing.
+6. **Core is a library.** Anything that needs spec data calls core or `steno --json`. Nothing re-implements parsing.
 7. **No model inside.** The CLI, the language server, the extension and the Paseo and Orca plugins make no model call and no network request. The one exception is the CLI's release check: at most once a day, in a background process, it sends one GET for `steno-spec`'s metadata to the npm registry the user has configured, with no project data and no token. Only `steno status`, `steno next` and `steno update` start it, and the plugins turn it off for the copy they run.
 8. **The JSON contract only grows.** Within one protocol version no field is removed, renamed or retyped and no error code is added, so a client written today keeps working.
 
@@ -176,15 +176,15 @@ plugin start    embedded text  →  ~/.paseo/plugin-data/steno/<hash>/{vendor,sk
 Paseo has no test harness for plugin screens, so check these by hand before a release, in the desktop app and a
 narrow window, in a light and a dark theme. The rest is covered by `pnpm test`.
 
-- [ ] Specs, documents and tasks show in the server's order; rows expand and collapse.
-- [ ] Every text and icon follows the theme; nothing is black on dark.
+- [ ] Specs, documents and tasks show in the server's order, and rows expand and collapse.
+- [ ] Every text and icon follows the theme, and nothing is black on dark.
 - [ ] A row has the "more" button only when an action has no button of its own, and its sheet lists every action, in a narrow window too.
 - [ ] A document, a steering file and an instruction file open read-only, with their lint problems and the row's actions.
-- [ ] Approve a phase; a phase with a lint error is refused and lists each problem.
-- [ ] Mark a task done and reopen it; declining the reopen changes nothing.
+- [ ] Approve a phase. A phase with a lint error is refused and lists each problem.
+- [ ] Mark a task done and reopen it. Declining the reopen changes nothing.
 - [ ] Hand off to the agent you have open, to the most recent agent, and with no agent (clipboard).
-- [ ] Create a feature written by an agent, and a bugfix you write yourself; a taken name is refused.
-- [ ] Set up an empty folder; a folder inside a steno project is refused and names it.
+- [ ] Create a feature written by an agent, and a bugfix you write yourself. A taken name is refused.
+- [ ] Set up an empty folder. A folder inside a steno project is refused, and the error names it.
 - [ ] Every ⌘K item works, and one with nothing to apply to says so.
 - [ ] Kill the server five times: the stopped bar shows, and Restart steno Server clears it.
 - [ ] With an older `steno` on PATH, the warning bar names both versions and the install command with the plugin's version.
@@ -216,13 +216,7 @@ typings in `packages/orca/types/`, committed so CI needs no Orca install.
 
 #### Releases
 
-The plugin is released with the rest of steno, from the **Release** workflow in the Actions tab (Run
-workflow, with the version). Every package on main, `packages/orca/package.json` and `orca-plugin.json` too,
-must already carry that version. The `tag` job in `.github/workflows/release.yml` tests main's commit, commits
-`dist/` on top of it and tags that commit `v<version>`, so the tag holds the built plugin and main never does. The
-`catalog` job then opens a pull request from `release/orca-catalog-<version>` that adds a release pointing at
-that commit to `orca-catalog.json`. Orca's catalog lists the release only after that merge. The job needs "Allow GitHub Actions to create
-and approve pull requests" in the repository's Actions settings.
+The plugin is released with the rest of steno, from the **Release** workflow in the Actions tab (Run workflow, with the version). Every package on main, `packages/orca/package.json` and `orca-plugin.json` too, must already carry that version. The `tag` job in `.github/workflows/release.yml` tests main's commit, commits `dist/` on top of it and tags that commit `v<version>`, so the tag holds the built plugin and main never does. The `catalog` job then opens a pull request from `release/orca-catalog-<version>` that adds a release pointing at that commit to `orca-catalog.json`. Orca's catalog lists the release only after that merge. The job needs "Allow GitHub Actions to create and approve pull requests" in the repository's Actions settings.
 
 Orca's community directory picks up the same tag: it lists the newest `v<major>.<minor>.<patch>` tag of a
 repository with the `orca-plugin` topic, finding the plugin through `source.path` in the root
@@ -238,7 +232,7 @@ node packages/orca/scripts/catalog.mjs orca-catalog.json "$p" "$(git rev-parse '
 
 Orca refuses a release whose files hash differently from the catalog's `contentHash`.
 `packages/orca/scripts/content-hash.mjs` computes it the way Orca does, and `packages/orca/scripts/catalog.mjs`
-builds the release entry `orca plugin release-entry` prints; their tests pin values Orca computed. To compare
+builds the release entry `orca plugin release-entry` prints. Their tests pin values Orca computed. To compare
 with Orca by hand:
 
 ```bash
@@ -267,7 +261,7 @@ Orca with the plugin installed, commit them under `packages/orca/images/`, and n
 
 `alt` is required (up to 160 characters) and `caption` is optional (up to 120). `theme` shows a screenshot only
 with a light or a dark Orca theme. Orca's release entry silently drops an image outside these limits, so
-`packages/orca/test/manifest.test.ts` fails on one instead; `orca plugin validate packages/orca` checks the same.
+`packages/orca/test/manifest.test.ts` fails on one instead. `orca plugin validate packages/orca` checks the same.
 
 Each catalog release pins every image's SHA-256, and Orca refuses an image whose bytes changed. To change a
 picture, commit it under a new file name and leave the old one, so earlier releases still show theirs.
@@ -278,14 +272,14 @@ Orca draws the panel, so these are checked in Orca before a release, in a light 
 narrow sidebar. `orca plugin shot packages/orca --panel steno --theme dark` saves a PNG of the panel as Orca draws
 it. The rest is covered by `pnpm test`.
 
-- [ ] Specs, documents and tasks show in the server's order; rows expand and collapse.
-- [ ] Every text and icon follows the theme; nothing is black on dark.
+- [ ] Specs, documents and tasks show in the server's order, and rows expand and collapse.
+- [ ] Every text and icon follows the theme, and nothing is black on dark.
 - [ ] A row has the "more" button only when an action has no button of its own, and its menu lists every action.
-- [ ] Pressing a document, a steering file or a task opens the file in Orca's editor; a file deleted since the panel drew says so.
-- [ ] Approve a phase; a phase with a lint error is refused and lists each problem.
-- [ ] Mark a task done and reopen it; declining the reopen changes nothing.
-- [ ] Create a feature and a bugfix with **New Spec**; a taken name is refused.
-- [ ] Set up an empty folder with **Set Up steno**; the skills land for the agents picked.
+- [ ] Pressing a document, a steering file or a task opens the file in Orca's editor. A file deleted since the panel drew says so.
+- [ ] Approve a phase. A phase with a lint error is refused and lists each problem.
+- [ ] Mark a task done and reopen it. Declining the reopen changes nothing.
+- [ ] Create a feature and a bugfix with **New Spec**. A taken name is refused.
+- [ ] Set up an empty folder with **Set Up steno**. The skills land for the agents picked.
 - [ ] Hand off with no agent chosen: the pick appears, and the agent picked becomes the worktree's agent.
 - [ ] Hand off with an agent chosen: it starts in the focused worktree and the call is typed unsent.
 - [ ] Hand off while that agent already runs: the panel offers it and a new one.

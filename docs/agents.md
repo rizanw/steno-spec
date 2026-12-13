@@ -17,49 +17,45 @@ they can start.
 
 | Agent | Key | Skills folder | Notes |
 |---|---|---|---|
-| Amp | `amp` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| Auggie | `auggie` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| BoldCreate | `boldcreate` | `.agents/skills/` | formerly Code Studio; reads `.agents/skills/` itself, no link; sub-agents not confirmed, which a review needs |
-| Claude Code | `claude` | `.claude/skills/` | reviewers installed as sub-agents in `.claude/agents/`; invoke as `/steno-spec` etc., or just describe what you want |
-| Cline | `cline` | `.cline/skills/` | a review needs sub-agents, which Cline may offer only in its CLI |
+| Amp | `amp` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| Auggie | `auggie` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| BoldCreate | `boldcreate` | `.agents/skills/` | Formerly Code Studio. Reads `.agents/skills/` itself. Reviews may not work, since sub-agent support isn't confirmed. |
+| Claude Code | `claude` | `.claude/skills/` | Reviewers are installed as sub-agents in `.claude/agents/`. Type `/steno-spec` and so on, or just say what you want. |
+| Cline | `cline` | `.cline/skills/` | Reviews need sub-agents, which Cline may offer only in its CLI. |
 | CodeArts | `codearts` | `.codeartsdoer/skills/` | |
 | CodeBuddy | `codebuddy` | `.codebuddy/skills/` | |
-| Crush | `crush` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
+| Crush | `crush` | `.agents/skills/` | Reads `.agents/skills/` itself. |
 | Cursor | `cursor` | `.cursor/skills/` | |
-| DeepSeek Harness | `dsh` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| Devin Desktop | `devin` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| Factory Droid | `droid` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| ForgeCode | `forgecode` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
+| DeepSeek Harness | `dsh` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| Devin Desktop | `devin` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| Factory Droid | `droid` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| ForgeCode | `forgecode` | `.agents/skills/` | Reads `.agents/skills/` itself. |
 | Gemini CLI | `gemini` | `.gemini/skills/` | |
 | GitHub Copilot | `copilot` | `.github/skills/` | |
-| Google Antigravity | `antigravity` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
+| Google Antigravity | `antigravity` | `.agents/skills/` | Reads `.agents/skills/` itself. |
 | Grok Build | `grok` | `.grok/skills/` | |
-| Hermes | `hermes` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
+| Hermes | `hermes` | `.agents/skills/` | Reads `.agents/skills/` itself. |
 | IBM Bob | `bob` | `.bob/skills/` | |
-| Junie | `junie` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| Kilo Code | `kilo` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| Kiro | `kiro` | `.kiro/skills/` | see [Coming from Kiro](kiro.md) |
-| MiniMax Code | `minimax` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| Mistral Vibe | `vibe` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| Muse Code | `muse` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| OpenAI Codex | `codex` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| OpenCode | `opencode` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| Pi | `pi` | `.agents/skills/` | reads `.agents/skills/` itself, no link; cannot start sub-agents, so a review stops here: run it from another agent |
+| Junie | `junie` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| Kilo Code | `kilo` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| Kiro | `kiro` | `.kiro/skills/` | See [Coming from Kiro](kiro.md). |
+| MiniMax Code | `minimax` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| Mistral Vibe | `vibe` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| Muse Code | `muse` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| OpenAI Codex | `codex` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| OpenCode | `opencode` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| Pi | `pi` | `.agents/skills/` | Reads `.agents/skills/` itself. It can't start sub-agents, so run reviews from another agent. |
 | Qoder | `qoder` | `.qoder/skills/` | |
-| Qwen Code | `qwen` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| Rovo Dev CLI | `rovo` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| Trae | `trae` | `.trae/skills/` | a review needs sub-agents, which Trae offers in SOLO Coder |
-| Warp | `warp` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| ZCode | `zcode` | `.agents/skills/` | reads `.agents/skills/` itself, no link |
-| Zoo Code | `zoo` | `.agents/skills/` | reads `.agents/skills/` itself, no link; sub-agents not confirmed, which a review needs |
+| Qwen Code | `qwen` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| Rovo Dev CLI | `rovo` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| Trae | `trae` | `.trae/skills/` | Reviews need sub-agents, which Trae offers in SOLO Coder. |
+| Warp | `warp` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| ZCode | `zcode` | `.agents/skills/` | Reads `.agents/skills/` itself. |
+| Zoo Code | `zoo` | `.agents/skills/` | Reads `.agents/skills/` itself. Reviews may not work, since sub-agent support isn't confirmed. |
 
 The canonical skills always live in `.agents/skills/`, the path of the open Agent Skills spec. Every other agent gets a relative symlink per skill, or a copy with `--copy`.
 
-Only Claude Code gets steno's reviewers as sub-agents of its own. In any other agent, `steno-review`
-starts a plain sub-agent and hands it the reviewer's instructions, so a review in a fresh context needs
-an agent that can start sub-agents. Where it cannot, the review stops and says so rather than review in
-the conversation that wrote the spec. The Notes column marks the agents where that may happen; every
-other agent in the table can start sub-agents.
+Only Claude Code gets steno's reviewers as sub-agents of its own. In any other agent, `steno-review` starts a plain sub-agent and hands it the reviewer's instructions, so a review in a fresh context needs an agent that can start sub-agents. If it can't, the review stops and tells you, rather than review in the conversation that wrote the spec. The Notes column marks the agents where that can happen. Every other agent in the table can start sub-agents.
 
 ### Any other agent
 

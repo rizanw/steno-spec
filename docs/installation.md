@@ -4,7 +4,7 @@ Install the steno CLI, then the VS Code extension or the Paseo or Orca plugin if
 
 ## The Steno CLI
 
-Install the CLI from npm (Node ≥ 22). The package is `steno-spec` and the command is `steno`:
+Install the CLI from npm. It needs Node 22 or later. The package is `steno-spec` and the command is `steno`:
 
 ```bash
 npm install -g steno-spec
@@ -14,7 +14,7 @@ To build from source instead, see [Contributing](../CONTRIBUTING.md).
 
 ## VS Code, Paseo and Orca (optional)
 
-Each of these shows every spec with its lint findings and approvals, and carries its own copy of steno. Install the ones you use from their stores; the terminal command under each does the same.
+Each of these shows every spec with its lint findings and approvals, and carries its own copy of steno. Install the ones you use from their stores, or with the terminal command under each.
 
 ### VS Code
 
@@ -49,9 +49,9 @@ steno --version
 
 ## Updating
 
-- **The CLI.** Run the install command again: `npm install -g steno-spec`. About once a day `steno status`, `steno next` and `steno update` look up the newest published version in the background, and when a newer one is out they print a line saying so on standard error. See [the release check](cli.md#the-release-check) to turn it off.
-- **The skills.** The skills `steno init` put in your project are copies of the CLI's. After you update the CLI, run `steno update` in each project to reinstall them; `status` and `next` remind you when they are behind. It refuses when you have edited a skill or when this steno is older than the one that installed them; see [`steno update`](cli.md#steno-update).
-- **VS Code, Paseo and Orca.** Each store updates its plugin, and each plugin carries its own copy of steno, so updating the CLI does not change them.
+- **The CLI.** Run `npm install -g steno-spec` again. steno checks for a new version about once a day and tells you when one is out. You can [turn that off](cli.md#the-release-check).
+- **The skills.** Your project has its own copy of the skills. After you update the CLI, run [`steno update`](cli.md#steno-update) in each project, and `steno status` will remind you if you forget. It won't overwrite a skill you edited, or skills from a newer steno, unless you add `--force`. In a project set up with steno 0.2.0 or earlier, it can't tell your edits apart yet, so it copies them to `.steno/skills-backup/` before updating.
+- **VS Code, Paseo and Orca.** Each one updates from its own store and carries its own copy of steno, so updating the CLI doesn't change them.
 
 ## Next
 

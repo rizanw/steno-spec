@@ -43,9 +43,9 @@ Each phase ends at a gate you control. Say "approved" (or run the command yourse
 
 | You say | What happens |
 |---|---|
-| "approved, write the design" | `steno approve requirements` records the gate; `steno-design` runs `steno scaffold` for the `design.md` skeleton and fills it so every requirement is satisfied by a named `{#D-id}` section |
-| "approved, break it into tasks" | `steno approve design` records the gate; `steno-tasks` scaffolds `tasks.md` and fills it with numbered checkboxes and `_Requirements:_` / `_Design:_` footers |
-| "approved" | `steno approve tasks` moves the spec to the execute phase |
+| "approved, write the design" | `steno approve requirements` records your approval. Then `steno-design` scaffolds `design.md` and fills it, giving every requirement a named `{#D-id}` section. |
+| "approved, break it into tasks" | `steno approve design` records your approval. Then `steno-tasks` scaffolds `tasks.md` and fills it with numbered checkboxes, each tagged with its `_Requirements:_` and `_Design:_`. |
+| "approved" | `steno approve tasks` moves the spec to the execute phase. |
 
 `approve` refuses while `steno lint` reports errors. Warnings do not block. `--force` overrides errors when you have a reason.
 

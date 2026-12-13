@@ -11,7 +11,7 @@ steno has no model inside. Everything deterministic lives in the CLI and costs z
 | `steno-spec` | requirements | intake, explore code, outline, EARS criteria, lint, hand over |
 | `steno-design` | design | one traced section per component or concern |
 | `steno-tasks` | tasks | ordered, numbered tasks with footers back to requirements and design |
-| `steno-run` | execute | next task → packet → implement → done, one at a time |
+| `steno-run` | execute | takes the next task, reads its packet, implements it and marks it done, one task at a time |
 | `steno-review` | any | zero-history review of a stage, or drift after shipping |
 
 Skills never name a harness's tools. They say "run `steno next`" or "ask the user", so the same file works in every agent.
@@ -37,7 +37,7 @@ flowchart LR
 Every gated stage ends the same way. The first two steps loop back to the same document until it is right. Only the third moves forward:
 
 1. **Lint.** `steno lint <stage>` checks the file mechanically: EARS form, undefined terms, criteria with no design or task, leftover template text. Errors block approval.
-2. **Review (optional).** `steno-review` hands a packet with only that document to reviewers that have not seen your conversation. Lint finds what a rule can find; review finds contradictions, gaps and vague outcomes. Use it before approving anything you would not want to redo. A review is one full round and at most one verify round. Reviewers may rewrite or question what is there, but anything that would add to the spec or change its scope comes to you as a question first, and it has passed when no high finding is open and every question has an answer.
+2. **Review (optional).** `steno-review` hands a packet with only that document to reviewers that have not seen your conversation. Lint finds what a rule can find. Review finds contradictions, gaps and vague outcomes. Use it before approving anything you would not want to redo. A review is one full round and at most one verify round. Reviewers may rewrite or question what is there, but anything that would add to the spec or change its scope comes to you as a question first, and it has passed when no high finding is open and every question has an answer.
 3. **Approve.** You say yes, and `steno approve <stage>` records it and opens the next stage. You can also approve from the VS Code extension or the Paseo or Orca plugin. The agent never approves on its own.
 
 After the last task, a drift review compares the finished code with the spec.
@@ -137,7 +137,7 @@ Components are `Glossary_Terms`, defined once in the Glossary and used verbatim 
 
 ## Lint rules
 
-`steno lint [requirements|design|tasks]` exits with code 2 on errors. Errors block `approve`; warnings do not.
+`steno lint [requirements|design|tasks]` exits with code 2 on errors. Errors block `approve`, warnings don't.
 
 **Every document**
 
@@ -145,7 +145,7 @@ Components are `Glossary_Terms`, defined once in the Glossary and used verbatim 
 |---|---|---|
 | `spec/missing` | error | the stage's file does not exist yet |
 | `spec/placeholder` | error | template lines with `<…>` are still there: the file is the skeleton, not yet written |
-| `spec/empty-section` | warn | a heading with nothing under it (no text, no sub-heading); for example `## Open questions` after the last question is settled |
+| `spec/empty-section` | warn | a heading with nothing under it (no text, no sub-heading), such as `## Open questions` after the last question is settled |
 
 **requirements.md**
 
@@ -221,7 +221,7 @@ All API handlers return problem+json errors. Use the shared `withAuth` wrapper.
 |---|---|
 | `always` (or no frontmatter) | every task |
 | `fileMatch` | one of the task's likely files matches `fileMatchPattern` |
-| `manual` | never automatically; fetch it with `steno show steering/<file>` |
+| `manual` | never automatically. Fetch it with `steno show steering/<file>`. |
 
 `fileMatchPattern` takes one glob, a comma list, or a brace group. Paths with glob characters (`app/(auth)`) are written as `app/[(]auth[)]`.
 
@@ -229,14 +229,14 @@ All API handlers return problem+json errors. Use the shared `withAuth` wrapper.
 
 Writing `product.md`, `tech.md` and `structure.md` is split the same way as everything else in steno: the CLI fingerprints the repo, the agent writes the prose.
 
-1. `steno steer scan` reads manifests and folder names (never source) and suggests files. The core three are `always`; topic files such as `database.md`, `api.md`, `auth.md`, `i18n.md`, `ui.md`, `testing.md`, `infra.md`, `ci.md`, `messaging.md` and `domain.md` appear only when the repo shows evidence, each with a `fileMatchPattern` derived from the folders found and a short `read:` list. A topic with only one or two files behind it is marked weak and offered, not written, so a lone `vercel.json` does not earn an `infra.md`.
+1. `steno steer scan` reads manifests and folder names (never source) and suggests files. The core three are `always`. Topic files such as `database.md`, `api.md`, `auth.md`, `i18n.md`, `ui.md`, `testing.md`, `infra.md`, `ci.md`, `messaging.md` and `domain.md` appear only when the repo shows evidence, each with a `fileMatchPattern` derived from the folders found and a short `read:` list. A topic with only one or two files behind it is marked weak and offered, not written, so a lone `vercel.json` does not earn an `infra.md`.
 2. `steno steer new --all` writes skeletons with topic headings (`database.md` has Engine and client, Tables, Schema conventions, Migrations, Invariants, Query patterns, Seeds and test data).
 3. `steno steer schema` prints the tables, columns and foreign keys from the SQL migrations, Prisma or Drizzle schema, or SQLAlchemy models in a compact one-line-per-table form. `database.md` carries it so data tasks see the real schema without reading migrations.
 4. The `steno-steer` skill reads only the `read:` list, fills each file with facts, and runs `steno steer lint`.
 
 On an empty folder the scan reports greenfield and the skill stops instead of inventing a product and a stack. Brainstorm or write the first spec, then generate steering once code exists.
 
-`always` files are read in full when a spec starts and head-truncated in task packets, so they cost little per task; `steno steer lint` still fails when they exceed `steeringBudget` together, and warns when a file is too thin (`steering/thin`), has the wrong shape (`steering/shape`:
+`always` files are read in full when a spec starts and head-truncated in task packets, so they cost little per task. `steno steer lint` still fails when they exceed `steeringBudget` together, and warns when a file is too thin (`steering/thin`), has the wrong shape (`steering/shape`:
 `structure.md` needs a tree or table, `tech.md` a command block) or packs several facts into one bullet (`steering/packed`). Put domain rules in the topic file where they apply, not in `product.md`.
 
 ### Design skills
@@ -256,7 +256,7 @@ The answer becomes a two-line section in `design.md`, before `## Testing Strateg
 
 When a skill is recorded and `.steno/steering/ui.md` does not exist yet, the task list gets a set-up task, ordered before every UI task. It runs the skill's set-up for the mode, writes `ui.md` with `steno steer new ui --match "<UI glob>"`, asks the person for the sizes the UI ships at, and ends with `steno steer lint`. If the skill is not available, the task stops, asks the person and stays open.
 
-`ui.md` keeps `## Design check` first, because task packets carry only the first lines of a steering file. The check views the result at each size on its `Sizes:` line and runs the skill's critique before `steno done`; in host mode it also confirms the result follows the host's theme and native controls. Each UI task lists `D-visual` in its `_Design:_` line and ends its title with `+ design check (steno show steering/ui)`, so its packet points at the check. Other tasks get neither.
+`ui.md` keeps `## Design check` first, because task packets carry only the first lines of a steering file. The check views the result at each size on its `Sizes:` line and runs the skill's critique before `steno done`. In host mode it also confirms the result follows the host's theme and native controls. Each UI task lists `D-visual` in its `_Design:_` line and ends its title with `+ design check (steno show steering/ui)`, so its packet points at the check. Other tasks get neither.
 
 `steno scaffold --help` holds the full steps the agent follows, under *Design skill*.
 

@@ -134,6 +134,8 @@ steno: language server started: <name> <version>
 | `could not unpack the bundled programs` | Make sure `~/.paseo/plugin-data/` is writable. |
 | `… is not a folder owned by this user` | Another account owns `~/.paseo/plugin-data/steno/`. Remove it, or set `PASEO_HOME` to a folder the daemon's user owns. |
 | A warning bar naming `npm install -g steno-spec@<version>` | Your agents' `steno` is missing, older than the plugin's or speaks a different protocol. Run that command on the machine where the daemon runs. |
+| "steno skills in this project are out of date" | The workspace's skills are older than the plugin's. Press **Refresh Skills**. If it says a skill was edited, run the `--force` command it names to overwrite your edits. |
+| "This project's skills come from a newer steno" | Run `paseo plugin update steno`. |
 | The panel says the steno server stopped | It crashed five times in a row. Choose **Restart steno Server**, and check the log if it stops again. |
 | The install fails on `npm:` | npm must be on the daemon's `PATH` and able to reach the npm registry. |
 

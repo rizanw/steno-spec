@@ -112,7 +112,8 @@ steno is copied to .steno/skills-backup/ first instead, and the output names eac
 An agent in .steno/config.yaml that this steno does not know gets no skills, and is reported.
 
 --force also reinstalls everything when it is up to date, restoring edited reviewer definitions.
---check only reports what is out of date and writes nothing.
+--check only reports what is out of date: it writes nothing, not even the release cache, and never
+asks the registry.
 `;
 
 /** The *EARS forms* the requirements skill points to: the sentence forms, what to cover and what stays out of a criterion. */

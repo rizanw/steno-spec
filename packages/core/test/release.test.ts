@@ -3,11 +3,12 @@ import fc from 'fast-check';
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { cacheFile, readReleaseCache, checkDue, checkOff, claimCheck, nextCache, writeReleaseCache, registryUrl, DEFAULT_CONFIG } from '../src/index.js';
+import { cacheFile, readReleaseCache, checkDue, checkOff, claimCheck, latestFrom, nextCache, npmrcFiles, writeReleaseCache, registryUrl, DEFAULT_CONFIG } from '../src/index.js';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'steno-release-'));
 const NOW = new Date('2026-06-01T12:00:00.000Z');
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600_000).toISOString();
+const REG = 'https://registry.npmjs.org/';
 
 describe('cacheFile', () => {
   it('uses the XDG cache folder on Linux, falling back to ~/.cache', () => {
@@ -29,8 +30,14 @@ describe('cacheFile', () => {
 describe('readReleaseCache', () => {
   it('reads a written cache back', () => {
     const file = join(temp(), 'steno', 'release.json');
-    writeReleaseCache(file, { latest: '1.2.3', attemptedAt: NOW.toISOString() });
-    expect(readReleaseCache(file)).toEqual({ latest: '1.2.3', attemptedAt: NOW.toISOString() });
+    writeReleaseCache(file, { latest: '1.2.3', registry: REG, attemptedAt: NOW.toISOString() });
+    expect(readReleaseCache(file)).toEqual({ latest: '1.2.3', registry: REG, attemptedAt: NOW.toISOString() });
+  });
+
+  it('drops a registry that is not an http(s) URL', () => {
+    const file = join(temp(), 'r.json');
+    writeFileSync(file, JSON.stringify({ latest: '1.2.3', registry: 'file:///etc' }));
+    expect(readReleaseCache(file)).toEqual({ latest: '1.2.3' });
   });
 
   it('reads a missing, torn or odd file as empty', () => {
@@ -58,10 +65,14 @@ describe('checkDue', () => {
     expect(checkDue({ attemptedAt: hoursAgo(1) }, NOW)).toBe(false);
   });
 
-  it('holds exactly when the attempt is missing or older than a day, for any clock', () => {
+  it('is due when the last attempt lies in the future, so a clock once set ahead does not stop the checks', () => {
+    expect(checkDue({ attemptedAt: '2030-01-01T00:00:00.000Z' }, NOW)).toBe(true);
+  });
+
+  it('holds exactly when the attempt is in the future or older than a day, for any clock', () => {
     fc.assert(fc.property(fc.integer({ min: -48 * 3600_000, max: 96 * 3600_000 }), ms => {
       const at = new Date(NOW.getTime() - ms).toISOString();
-      expect(checkDue({ attemptedAt: at }, NOW)).toBe(ms > 24 * 3600_000);
+      expect(checkDue({ attemptedAt: at }, NOW)).toBe(ms < 0 || ms > 24 * 3600_000);
     }));
   });
 });
@@ -83,20 +94,27 @@ describe('checkOff', () => {
 describe('nextCache', () => {
   const ok = (latest: unknown): { ok: true; body: unknown } => ({ ok: true, body: { 'dist-tags': { latest } } });
 
-  it('records the version found and the attempt time', () => {
-    expect(nextCache({ latest: '1.0.0', attemptedAt: hoursAgo(30) }, ok('1.1.0'), NOW)).toEqual({ latest: '1.1.0', attemptedAt: NOW.toISOString() });
+  const at = NOW.toISOString();
+
+  it('records the version found, the registry asked and the attempt time', () => {
+    expect(nextCache({ latest: '1.0.0', registry: REG, attemptedAt: hoursAgo(30) }, ok('1.1.0'), NOW, REG)).toEqual({ latest: '1.1.0', registry: REG, attemptedAt: at });
   });
 
   it('keeps the known version but moves the attempt time when the check fails', () => {
-    expect(nextCache({ latest: '1.0.0', attemptedAt: hoursAgo(30) }, { ok: false }, NOW)).toEqual({ latest: '1.0.0', attemptedAt: NOW.toISOString() });
-    expect(nextCache({}, { ok: false }, NOW)).toEqual({ attemptedAt: NOW.toISOString() });
+    expect(nextCache({ latest: '1.0.0', registry: REG, attemptedAt: hoursAgo(30) }, { ok: false }, NOW, REG)).toEqual({ latest: '1.0.0', registry: REG, attemptedAt: at });
+    expect(nextCache({}, { ok: false }, NOW, REG)).toEqual({ registry: REG, attemptedAt: at });
   });
 
   it('keeps the known version when the answer is malformed', () => {
     for (const body of [null, 'x', {}, { 'dist-tags': null }, { 'dist-tags': {} }])
-      expect(nextCache({ latest: '1.0.0' }, { ok: true, body }, NOW)).toEqual({ latest: '1.0.0', attemptedAt: NOW.toISOString() });
+      expect(nextCache({ latest: '1.0.0', registry: REG }, { ok: true, body }, NOW, REG)).toEqual({ latest: '1.0.0', registry: REG, attemptedAt: at });
     for (const v of [3, 'latest', '1.0', ''])
-      expect(nextCache({ latest: '1.0.0' }, ok(v), NOW).latest).toBe('1.0.0');
+      expect(nextCache({ latest: '1.0.0', registry: REG }, ok(v), NOW, REG).latest).toBe('1.0.0');
+  });
+
+  it('drops a version another registry reported when this one does not answer', () => {
+    expect(nextCache({ latest: '99.0.0', registry: 'https://evil.example/' }, { ok: false }, NOW, REG)).toEqual({ registry: REG, attemptedAt: at });
+    expect(nextCache({ latest: '99.0.0' }, { ok: false }, NOW, REG)).toEqual({ registry: REG, attemptedAt: at });
   });
 });
 
@@ -118,9 +136,39 @@ describe('writeReleaseCache', () => {
 
 describe('claimCheck', () => {
   it('records the attempt and keeps the known version, so the check is no longer due while the request is out', () => {
-    const claimed = claimCheck({ latest: '1.0.0', attemptedAt: '2020-01-01T00:00:00.000Z' }, NOW);
-    expect(claimed).toEqual({ latest: '1.0.0', attemptedAt: NOW.toISOString() });
+    const claimed = claimCheck({ latest: '1.0.0', registry: REG, attemptedAt: '2020-01-01T00:00:00.000Z' }, NOW, REG);
+    expect(claimed).toEqual({ latest: '1.0.0', registry: REG, attemptedAt: NOW.toISOString() });
     expect(checkDue(claimed, NOW)).toBe(false);
+  });
+
+  it('does not carry a version from another registry over to the one being asked', () => {
+    expect(claimCheck({ latest: '99.0.0', registry: 'https://evil.example/' }, NOW, REG)).toEqual({ registry: REG, attemptedAt: NOW.toISOString() });
+  });
+});
+
+describe('latestFrom', () => {
+  it('gives the cached version only under the registry that reported it', () => {
+    expect(latestFrom({ latest: '1.0.0', registry: REG }, REG)).toBe('1.0.0');
+    expect(latestFrom({ latest: '99.0.0', registry: 'https://evil.example/' }, REG)).toBeUndefined();
+    expect(latestFrom({ latest: '1.0.0' }, REG)).toBeUndefined();
+  });
+});
+
+describe('npmrcFiles', () => {
+  it("reads the project's .npmrc where npm's local prefix is, the nearest package.json or node_modules", () => {
+    const repo = temp(), pkg = join(repo, 'packages', 'app');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(repo, 'package.json'), '{}');
+    expect(npmrcFiles(pkg, {}, '/home/u').project).toBe(join(repo, '.npmrc'));
+    writeFileSync(join(pkg, 'package.json'), '{}');
+    expect(npmrcFiles(pkg, {}, '/home/u').project).toBe(join(pkg, '.npmrc'));
+  });
+
+  it("reads the user's .npmrc from NPM_CONFIG_USERCONFIG when set, else the home folder", () => {
+    const root = temp();
+    expect(npmrcFiles(root, {}, '/home/u').user).toBe(join('/home/u', '.npmrc'));
+    expect(npmrcFiles(root, { NPM_CONFIG_USERCONFIG: '/etc/u.npmrc' }, '/home/u').user).toBe('/etc/u.npmrc');
+    expect(npmrcFiles(root, { npm_config_userconfig: '/etc/l.npmrc' }, '/home/u').user).toBe('/etc/l.npmrc');
   });
 });
 

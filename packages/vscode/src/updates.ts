@@ -37,7 +37,7 @@ export class SkillsNotices implements vscode.Disposable {
   private readonly setUp = new Set<string>();
   private readonly listening: vscode.Disposable;
 
-  constructor(private readonly pool: ServerPool, private readonly run: RunCli) {
+  constructor(private readonly pool: ServerPool, private readonly run: RunCli, private readonly bundled: string) {
     this.listening = pool.onDidChange(server => this.follow(server));
     for (const server of pool.all()) this.follow(server);
   }
@@ -79,7 +79,7 @@ export class SkillsNotices implements vscode.Disposable {
     const outcome = await refreshSkills(this.run, server.folder.uri.fsPath);
     if (!outcome.ok) {
       if (outcome.log) server.client.outputChannel?.appendLine(outcome.log);
-      await vscode.window.showWarningMessage(this.named(server, refreshRefusal(outcome.error, 'vscode')));
+      await vscode.window.showWarningMessage(this.named(server, refreshRefusal(outcome.error, 'vscode', this.bundled)));
       return;
     }
     await vscode.window.showInformationMessage(this.named(server, refreshedMessage(outcome.value)));
@@ -104,6 +104,6 @@ export function registerUpdates(pool: ServerPool, cli: string, bundled: string, 
   const find = deps.checkAgentSteno ?? (version => check({ env: editorEnv(), bundled: version }));
   return [
     whenTrusted(() => { void find(bundled).then(warnAgentSteno, () => {}); }),
-    new SkillsNotices(pool, deps.run ?? bundledCli(cli)),
+    new SkillsNotices(pool, deps.run ?? bundledCli(cli), bundled),
   ];
 }

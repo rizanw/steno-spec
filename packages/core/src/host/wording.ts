@@ -65,13 +65,17 @@ export function refreshedMessage(r: { updated: string[]; upToDate?: true; backed
 
 /**
  * What a plugin says when a refresh was refused. Edited skills are named, with the command that overwrites them;
- * skills from a newer steno need a newer plugin. Any other refusal keeps the CLI's own words.
+ * skills from a newer steno need a newer plugin. Any other refusal keeps the CLI's own words. `bundled` is the CLI
+ * version the plugin ships, undefined before the plugin has heard it: the command is pinned to it, since a `steno` on the PATH of another version would
+ * install its own skills, and the plugin would report them as out of date or newer straight after.
  */
-export function refreshRefusal(error: StructuredError, plugin: PluginHost): string {
+export function refreshRefusal(error: StructuredError, plugin: PluginHost, bundled: string | undefined): string {
   if (error.reason === 'edited-skills') {
     // a path, not a bare name: the same skill can be edited in the main folder and in an agent's copied one
     const names = (error.findings ?? []).map(f => f.file).filter(Boolean);
-    return `These steno skills were edited since steno installed them: ${names.join(', ')}. Run \`steno update --force\` to overwrite them.`;
+    const head = `These steno skills were edited since steno installed them: ${names.join(', ')}.`;
+    return bundled === undefined ? `${head} Run \`steno update --force\` to overwrite them.`
+      : `${head} Run \`npx steno-spec@${bundled} update --force\` to overwrite them with this ${PLUGINS[plugin].kind}'s skills.`;
   }
   if (error.reason === 'cli-older') return newerSkillsNotice(plugin);
   return error.message;

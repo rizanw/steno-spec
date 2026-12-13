@@ -130,6 +130,29 @@ describe('steno CLI', () => {
     expect(steno('update', '--force').code).toBe(0);
   });
 
+  it('init run again refuses skills from a newer steno, keeps their stamp, and --force exits 0', () => {
+    const { dir, steno } = project();
+    steno('init');
+    const stamp = join(dir, '.agents', 'skills', '.steno-stamp');
+    writeFileSync(stamp, JSON.stringify({ ...JSON.parse(readFileSync(stamp, 'utf8')), version: '99.0.0' }));
+    const r = steno('init', '--agent', 'cursor', '--json');
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.out)).toMatchObject({ code: 'failed', reason: 'cli-older', findings: [] });
+    expect(JSON.parse(readFileSync(stamp, 'utf8')).version).toBe('99.0.0');
+    expect(existsSync(join(dir, '.cursor', 'skills'))).toBe(false);
+    expect(steno('init', '--agent', 'cursor', '--force').code).toBe(0);
+  });
+
+  it('init run again refuses edited skills with reason edited-skills', () => {
+    const { dir, steno } = project();
+    steno('init');
+    writeFileSync(join(dir, '.agents', 'skills', 'steno-run', 'SKILL.md'), 'my own steno-run\n');
+    const r = steno('init', '--json');
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.out)).toMatchObject({ code: 'failed', reason: 'edited-skills', findings: [{ file: '.agents/skills/steno-run' }] });
+    expect(readFileSync(join(dir, '.agents', 'skills', 'steno-run', 'SKILL.md'), 'utf8')).toBe('my own steno-run\n');
+  });
+
   it('update refuses edited skills with reason edited-skills and one finding each, and --force exits 0', () => {
     const { dir, steno } = project();
     steno('init');
@@ -201,12 +224,18 @@ describe('steno CLI', () => {
       const { STENO_NO_UPDATE_CHECK: _, npm_config_registry: __, CI: ___, ...rest } = process.env;
       const env = { ...rest, HOME: dir, USERPROFILE: dir, XDG_CACHE_HOME: join(dir, 'cache'), LOCALAPPDATA: join(dir, 'local'), NPM_CONFIG_REGISTRY: `http://127.0.0.1:${port}/` };
       const file = cacheFile(env, process.platform, dir);
-      const run = () => new Promise<{ code: number | null; err: string; repliedBefore: boolean }>(resolve => {
-        const p = spawn(process.execPath, [BIN, 'status'], { cwd: dir, env });
+      const run = (cmd: string[] = ['status']) => new Promise<{ code: number | null; err: string; repliedBefore: boolean }>(resolve => {
+        const p = spawn(process.execPath, [BIN, ...cmd], { cwd: dir, env });
         let err = '';
         p.stderr.on('data', d => { err += d; });
         p.on('close', code => resolve({ code, err, repliedBefore: replied }));
       });
+
+      // A dry run reads the cache but neither writes it nor asks the registry.
+      expect((await run(['update', '--check'])).code).toBe(0);
+      await new Promise(r => setTimeout(r, 500));
+      expect(existsSync(file)).toBe(false);
+      expect(seen).toHaveLength(0);
 
       const first = await run();
       expect(first.code).toBe(0);

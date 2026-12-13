@@ -10,6 +10,7 @@ import {
 import { runToEnd, type ProgramSource } from '@steno/host';
 import type { ActResult } from '../shared/messages.js';
 import type { Copy } from './clipboard.js';
+import { VERSION } from './agent-steno.js';
 import { launch, WAIT } from './handoff.js';
 import { openPath } from './open.js';
 import type { Active } from './worktree.js';
@@ -116,6 +117,6 @@ export async function refreshWorktreeSkills(orca: Orca, active: Active, run: Run
     await orca.host.call('notifications.show', { title: 'steno skills', body: refreshedMessage(outcome.value) }).catch(() => undefined);
     return { done: true };
   }
-  if (refusedOnPurpose(cli.last())) return { nothing: refreshRefusal(outcome.error, 'orca') };
+  if (refusedOnPurpose(cli.last())) return { nothing: refreshRefusal(outcome.error, 'orca', VERSION) };
   return noAnswer(orca, 'Refresh skills', outcome, cli.last());
 }

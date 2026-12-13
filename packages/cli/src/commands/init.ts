@@ -3,8 +3,9 @@ import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { AGENTS, agentByKey, readConfig, saveConfig, configTemplate, REVIEWER_AGENT_PREFIX, installSkills } from '@steno/core';
+import { AGENTS, agentByKey, readConfig, saveConfig, configTemplate, REVIEWER_AGENT_PREFIX, installSkills, loadUpdateInputs, planUpdate, backupSkills } from '@steno/core';
 import { ctxFromOpts, out, fail } from '../io.js';
+import { refusalError } from '../updates.js';
 
 declare const __STENO_VERSION__: string;
 const version = __STENO_VERSION__;
@@ -29,6 +30,7 @@ export function register(program: Command): void {
     .description('set up .steno/ and install skills for one or more agents')
     .option('-a, --agent <keys>', `comma list of: ${AGENTS.map(a => a.key).join(', ')}`, 'claude,codex')
     .option('--copy', 'copy skills into each agent dir instead of symlinking')
+    .option('-f, --force', 'install even over edited skills or skills from a newer steno')
     .option('--no-agents-md', 'do not touch AGENTS.md')
     .option('--list-agents', 'print the agents init can set up and exit, touching nothing')
     .action((opts) => {
@@ -50,12 +52,19 @@ export function register(program: Command): void {
       if (bad.length) fail(`unknown agent(s): ${bad.join(', ')} (supported: ${AGENTS.map(a => a.key).join(', ')})`);
       // Find the skills before creating anything, so a missing skills folder fails cleanly without leaving a half-made .steno.
       const src = skillsSource();
+      // Run again on a set-up project, init installs over the skills just as update does, so it refuses in the same
+      // cases: otherwise an older steno would replace newer skills and restamp them, hiding that they were ever newer.
+      // Checked before anything is created, so a refusal changes no file.
+      const inputs = loadUpdateInputs(root, src, version);
+      const plan = planUpdate(inputs, { force: !!opts.force });
+      if ('refuse' in plan) throw refusalError(plan.refuse, inputs.stamp?.version, 'steno init');
 
       mkdirSync(join(root, '.steno', 'specs'), { recursive: true });
       mkdirSync(join(root, '.steno', 'steering'), { recursive: true });
       const cfgPath = join(root, '.steno', 'config.yaml');
       if (!existsSync(cfgPath)) writeFileSync(cfgPath, configTemplate());
 
+      const backedUp = 'install' in plan ? backupSkills(root, plan.backup) : [];
       const { skills: installed, agents: linked, reviewers, copiedFallback } = installSkills(root, src, keys, () => opts.copy ? 'copy' : 'link', version);
 
       if (opts.agentsMd !== false) {
@@ -73,11 +82,12 @@ export function register(program: Command): void {
         process.stderr.write(`steno: warning: ${warnings[0]}\n`);
       } else saveConfig(root, { agents: [...new Set([...cfg.config.agents, ...keys])] });
 
-      out(ctx, { root, skills: installed, agents: linked, reviewers, ...(warnings.length ? { warnings } : {}) }, () => [
+      out(ctx, { root, skills: installed, agents: linked, reviewers, ...(backedUp.length ? { backedUp } : {}), ...(warnings.length ? { warnings } : {}) }, () => [
         `initialised ${relative(process.cwd(), root) || '.'}/.steno`,
         `skills (${installed.length}): ${installed.join(', ')}`,
         ...Object.entries(linked).map(([k, d]) => `  ${k.padEnd(11)} ${relative(root, d)}${agentByKey(k)?.note ? `  (${agentByKey(k)!.note})` : ''}`),
         ...Object.entries(reviewers).map(([k, names]) => `reviewers (${names.length}) for ${k}: ${relative(root, join(root, agentByKey(k)!.subagentsDir!))}/${REVIEWER_AGENT_PREFIX}*.md`),
+        ...(backedUp.length ? [`kept your edited copies first: ${backedUp.join(', ')}`] : []),
         ...(copiedFallback ? ['symlinks are not allowed here, so skills were copied; re-run steno init after upgrading steno'] : []),
         'next: ask your agent to "generate steering" (steno-steer), then: steno new <feature-slug>',
       ].join('\n'));

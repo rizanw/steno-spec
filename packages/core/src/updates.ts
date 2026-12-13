@@ -77,8 +77,9 @@ export function updateFindings(i: UpdateInputs): UpdateFinding[] {
   const stamp = i.stamp;
   if (stamp && (compareVersions(stamp.version, i.version) ?? 0) > 0) {
     out.push({ kind: 'cli-older-than-skills', message: `your steno is older than this project's skills: ${NPM_INSTALL}`, command: NPM_INSTALL, current: i.version, latest: stamp.version });
-  } else if (!stamp || (stamp.version !== i.version && (compareVersions(stamp.version, i.version) ?? -1) < 0)) {
-    // An unparseable stamp version counts as older, so a corrupt stamp still lets changed skills be found.
+  } else {
+    // The fingerprints decide, not the version: a dev build or a re-published prerelease can keep the version while its
+    // skills change, and an unparseable stamp version still lets changed skills be found.
     const have = stamp ? stamp.skills : i.installed;
     const skills = Object.keys(i.shipped).filter(n => have[n] !== i.shipped[n]).sort();
     if (skills.length)

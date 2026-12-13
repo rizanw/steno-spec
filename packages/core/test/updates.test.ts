@@ -47,6 +47,11 @@ describe('updateFindings', () => {
     expect(updateFindings(base({ stamp: { version: '0.1.0', skills: { ...SHIPPED } } }))).toEqual([]);
   });
 
+  it('names skills that changed under the same version, as a dev build or a re-published prerelease can', () => {
+    const f = updateFindings(base({ stamp: { version: '0.2.0', skills: { 'steno-run': 'r1', 'steno-spec': 's2' } } }));
+    expect(f.map(x => [x.kind, x.skills])).toEqual([['skills-outdated', ['steno-run']]]);
+  });
+
   it('ignores a local edit when the stamp is current', () => {
     expect(updateFindings(base({ installed: { 'steno-run': 'edited', 'steno-spec': 's2' } }))).toEqual([]);
   });

@@ -110,9 +110,11 @@ describe('skills notices', () => {
       protocolVersion: 1, code: 'failed', message: 'x', reason: 'edited-skills',
       findings: [{ file: '.agents/skills/steno-run', line: 1, severity: 'error', rule: 'skills/edited', message: 'edited' }],
     };
-    expect(refreshRefusal(error, 'orca')).toBe('These steno skills were edited since steno installed them: .agents/skills/steno-run. Run `steno update --force` to overwrite them.');
-    expect(refreshRefusal({ ...error, reason: 'cli-older', findings: [] }, 'paseo')).toBe(newerSkillsNotice('paseo'));
-    expect(refreshRefusal({ protocolVersion: 1, code: 'not-set-up', message: 'run steno init' }, 'vscode')).toBe('run steno init');
+    expect(refreshRefusal(error, 'orca', '0.4.0')).toBe('These steno skills were edited since steno installed them: .agents/skills/steno-run. Run `npx steno-spec@0.4.0 update --force` to overwrite them with this plugin\'s skills.');
+    expect(refreshRefusal(error, 'vscode', '0.4.0')).toMatch(/with this extension's skills\.$/);
+    expect(refreshRefusal(error, 'paseo', undefined)).toMatch(/Run `steno update --force` to overwrite them\.$/);
+    expect(refreshRefusal({ ...error, reason: 'cli-older', findings: [] }, 'paseo', '0.4.0')).toBe(newerSkillsNotice('paseo'));
+    expect(refreshRefusal({ protocolVersion: 1, code: 'not-set-up', message: 'run steno init' }, 'vscode', '0.4.0')).toBe('run steno init');
   });
 });
 

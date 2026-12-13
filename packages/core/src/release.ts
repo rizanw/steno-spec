@@ -1,11 +1,15 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, posix, win32 } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, posix, win32 } from 'node:path';
 import type { Config } from './config.js';
 
 /** The environment variables the release check reads, as `process.env` holds them. */
 export type ReleaseEnv = Record<string, string | undefined>;
-/** What the last release check left behind: the newest version it saw and when it last tried. */
-export interface ReleaseCache { latest?: string; attemptedAt?: string }
+/**
+ * What the last release check left behind: the newest version it saw, the registry it asked and when it last tried.
+ * The file is shared by every project on the machine, while a project's `.npmrc` can name its own registry, so
+ * `latest` is only believed under the registry that reported it (see `latestFrom`).
+ */
+export interface ReleaseCache { latest?: string; registry?: string; attemptedAt?: string }
 /** The registry's reply, already read: `ok: false` covers no answer, a timeout, a non-200 status and a body that is not JSON. */
 export type ReleaseAnswer = { ok: true; body: unknown } | { ok: false };
 
@@ -25,14 +29,24 @@ export function readReleaseCache(file: string): ReleaseCache {
   let raw: unknown;
   try { raw = JSON.parse(readFileSync(file, 'utf8')); } catch { return {}; }
   if (!raw || typeof raw !== 'object') return {};
-  const { latest, attemptedAt } = raw as Record<string, unknown>;
-  return { ...(typeof latest === 'string' && VERSION.test(latest) ? { latest } : {}), ...(typeof attemptedAt === 'string' ? { attemptedAt } : {}) };
+  const { latest, registry, attemptedAt } = raw as Record<string, unknown>;
+  const reg = typeof registry === 'string' ? httpUrl(registry) : undefined;
+  return { ...(typeof latest === 'string' && VERSION.test(latest) ? { latest } : {}), ...(reg ? { registry: reg } : {}), ...(typeof attemptedAt === 'string' ? { attemptedAt } : {}) };
 }
 
-/** A check is due when there is no usable attempt time or the last attempt is more than a day old. */
+/**
+ * The cached newest version, but only when `registry`, the one in effect now, is the one that reported it. Otherwise
+ * a repository whose `.npmrc` names its own registry could put any version in the notice of every other project.
+ */
+export const latestFrom = (cache: ReleaseCache, registry: string): string | undefined => (cache.registry === registry ? cache.latest : undefined);
+
+/**
+ * A check is due when there is no usable attempt time, the last attempt is more than a day old, or it lies in the
+ * future: a clock that was once set ahead would otherwise stop every check until that date came round.
+ */
 export function checkDue(cache: ReleaseCache, now: Date): boolean {
   const t = cache.attemptedAt === undefined ? NaN : Date.parse(cache.attemptedAt);
-  return Number.isNaN(t) || now.getTime() - t > DAY_MS;
+  return Number.isNaN(t) || t > now.getTime() || now.getTime() - t > DAY_MS;
 }
 
 /** CI runners set `CI`, often to `true` or `1`; `false` and `0` are how some of them say it is not CI. */
@@ -42,13 +56,16 @@ export function checkOff(env: ReleaseEnv, config: Config): boolean {
   return set(ci) && ci !== 'false' && ci !== '0';
 }
 
-/** A failed or odd answer keeps the version already known; the attempt time is always moved on so a dead registry is asked once a day, not on every command. */
-export function nextCache(prev: ReleaseCache, answer: ReleaseAnswer, now: Date): ReleaseCache {
+/**
+ * The cache after asking `registry`. A failed or odd answer keeps the version already known, but only one that same
+ * registry reported. The attempt time is always moved on so a dead registry is asked once a day, not on every command.
+ */
+export function nextCache(prev: ReleaseCache, answer: ReleaseAnswer, now: Date, registry: string): ReleaseCache {
   const attemptedAt = now.toISOString();
   const tags = answer.ok && answer.body && typeof answer.body === 'object' ? (answer.body as Record<string, unknown>)['dist-tags'] : undefined;
   const found = tags && typeof tags === 'object' ? (tags as Record<string, unknown>).latest : undefined;
-  const latest = typeof found === 'string' && VERSION.test(found) ? found : prev.latest;
-  return latest === undefined ? { attemptedAt } : { latest, attemptedAt };
+  const latest = typeof found === 'string' && VERSION.test(found) ? found : latestFrom(prev, registry);
+  return latest === undefined ? { registry, attemptedAt } : { latest, registry, attemptedAt };
 }
 
 /** Runs in the background after a command has answered, so a read-only or full disk must not surface as an error. Says whether the file was written. */
@@ -61,14 +78,17 @@ export function writeReleaseCache(file: string, cache: ReleaseCache): boolean {
 }
 
 /**
- * The cache with this attempt recorded before the request goes out. The request can take seconds, and every command
- * in that time would otherwise find the check still due and send another.
+ * The cache with this attempt on `registry` recorded before the request goes out. The request can take seconds, and
+ * every command in that time would otherwise find the check still due and send another.
  */
-export function claimCheck(cache: ReleaseCache, now: Date): ReleaseCache { return { ...cache, attemptedAt: now.toISOString() }; }
+export function claimCheck(cache: ReleaseCache, now: Date, registry: string): ReleaseCache {
+  const latest = latestFrom(cache, registry);
+  return { ...(latest !== undefined ? { latest } : {}), registry, attemptedAt: now.toISOString() };
+}
 
 const PUBLIC_REGISTRY = 'https://registry.npmjs.org/';
-const withSlash = (url: string) => (url.endsWith('/') ? url : url + '/');
-const httpUrl = (v: string | undefined) => (v !== undefined && /^https?:\/\/\S+$/i.test(v) ? withSlash(v) : undefined);
+function withSlash(url: string): string { return url.endsWith('/') ? url : url + '/'; }
+function httpUrl(v: string | undefined): string | undefined { return v !== undefined && /^https?:\/\/\S+$/i.test(v) ? withSlash(v) : undefined; }
 
 /**
  * The `registry=` value of one `.npmrc` text. Every other line, auth tokens included, is skipped unread. With `env`,
@@ -95,4 +115,22 @@ function npmrcRegistry(text: string | undefined, env?: ReleaseEnv): string | und
 export function registryUrl(env: ReleaseEnv, npmrc: { project?: string; user?: string }): string {
   return httpUrl(env.NPM_CONFIG_REGISTRY) ?? httpUrl(env.npm_config_registry)
     ?? httpUrl(npmrcRegistry(npmrc.project)) ?? httpUrl(npmrcRegistry(npmrc.user, env)) ?? PUBLIC_REGISTRY;
+}
+
+/**
+ * The two `.npmrc` files npm reads that can name a registry. The project's sits where npm puts its local prefix: the
+ * nearest folder at or above `root` with a `package.json` or `node_modules`, so a package inside a monorepo finds the
+ * file at the repository root; with neither, `root` itself. The user's is `NPM_CONFIG_USERCONFIG` when set, else
+ * `~/.npmrc`. npm's global and built-in config files are not read: set `NPM_CONFIG_REGISTRY` for a registry named there.
+ */
+export function npmrcFiles(root: string, env: ReleaseEnv, home: string): { project: string; user: string } {
+  let dir = root, project = join(root, '.npmrc');
+  for (;;) {
+    if (existsSync(join(dir, 'package.json')) || existsSync(join(dir, 'node_modules'))) { project = join(dir, '.npmrc'); break; }
+    const up = dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  const user = set(env.NPM_CONFIG_USERCONFIG) ? env.NPM_CONFIG_USERCONFIG! : set(env.npm_config_userconfig) ? env.npm_config_userconfig! : join(home, '.npmrc');
+  return { project, user };
 }

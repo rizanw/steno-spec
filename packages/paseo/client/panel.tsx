@@ -57,9 +57,9 @@ export function StenoPanel({ workspaceId, tab, theme, layout, navigation }: Plug
   const onRefreshSkills = useCallback(() => {
     sendRefresh({ workspaceId }).then(outcome => {
       if (outcome.ok) toast.show(refreshedMessage(outcome), { variant: 'success' });
-      else toast.error(refreshRefusal(outcome.error, 'paseo'));
+      else toast.error(refreshRefusal(outcome.error, 'paseo', snapshot?.agentSteno.bundled));
     }, err => showFailure(err));
-  }, [sendRefresh, workspaceId, toast, showFailure]);
+  }, [sendRefresh, workspaceId, toast, showFailure, snapshot]);
 
   const confirm = useCallback((request: ChangeRequest) => new Promise<boolean>(resolve => {
     answer.current = resolve;

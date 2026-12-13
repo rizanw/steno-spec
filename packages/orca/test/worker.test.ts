@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildTree, loadProject } from '@steno/core';
 import { initHint } from '@steno/core/host';
 import { launchable } from '../src/worker/agents.js';
+import { VERSION } from '../src/worker/agent-steno.js';
 import { REQUEST_TYPES, type Request } from '../src/shared/messages.js';
 import { answer, dispatch, liveHandlers, stubHandlers, type Handlers } from '../src/worker.js';
 import type { FolderServer, ServerPool } from '@steno/host';
@@ -170,7 +171,7 @@ describe('the skills of the focused worktree', () => {
     const live = liveHandlers(orca, fakePool().pool, skillsCli([], { code: 1, json: refusal }).run, async () => UNCHECKED_STENO);
     await settle();
     expect(await dispatch(live.handlers, { type: 'steno.act', key: '', action: 'refreshSkills' }))
-      .toEqual({ nothing: 'These steno skills were edited since steno installed them: .agents/skills/steno-run. Run `steno update --force` to overwrite them.' });
+      .toEqual({ nothing: `These steno skills were edited since steno installed them: .agents/skills/steno-run. Run \`npx steno-spec@${VERSION} update --force\` to overwrite them with this plugin's skills.` });
     live.dispose();
   });
 

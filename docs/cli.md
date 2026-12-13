@@ -53,12 +53,14 @@ steno init --agent claude,codex,cursor
 |---|---|---|
 | `-a, --agent <keys>` | `claude,codex` | Which agents to set up, separated by commas. `steno init --list-agents` prints the keys. |
 | `--copy` | off | Copies the skills into each agent's folder instead of linking to them. steno does this on its own when links aren't allowed, for example on Windows without Developer Mode. |
+| `-f, --force` | off | Installs even over skills you edited, or skills that a newer steno installed. See below. |
 | `--no-agents-md` | off | Leaves `AGENTS.md` alone. Normally steno adds a short block to it so every agent knows the project uses steno. |
 | `--list-agents` | off | Prints the agents `init` can set up, one per line with its key, its name and the folder it loads skills from, and exits without touching anything. `--json` gives the key and name of each. |
 
 **Good to know**
 
 - You can run it again at any time. It refreshes the skills, keeps your config, and adds any new agents you name to the `agents:` list.
+- Run again, it guards the installed skills the way [`steno update`](#steno-update) does, and refuses, changing no file, when this steno is older than the one that installed them or when a skill was edited since. `--force` installs anyway. Without a `.steno-stamp`, edited skills are copied to `.steno/skills-backup/` first.
 - For Claude Code it also writes steno's reviewers as read-only sub-agents in `.claude/agents/steno-reviewer-*.md`. Earlier copies are replaced.
 
 ### `steno update`
@@ -73,7 +75,7 @@ steno update
 | Option | Default | What it does |
 |---|---|---|
 | `-f, --force` | off | Installs even over skills you edited, or skills that a newer steno installed. Reinstalls everything even when it is up to date, which also restores edited reviewer definitions. |
-| `--check` | off | Only reports what is out of date, and writes nothing. |
+| `--check` | off | Only reports what is out of date. It writes nothing, not even the release cache, and never asks the registry. |
 
 It refuses, changing no file, when:
 
@@ -98,7 +100,7 @@ It prints which skills changed, or that they were up to date. Anything still out
 
 With `--json` the lines are not printed; the findings travel in the output as an `updates` list instead: on the result for `status`, on the task for `next` (when no task is left, `next` prints `null` and reports none), and always on the result for `update`. The [JSON contract](json-contract.md#updatefinding) describes each finding. The field is left out when nothing is out of date.
 
-To learn about new releases, steno asks the npm registry for `steno-spec`'s metadata at most once a day. The request runs in a separate background process, so no command waits for it, and the answer is kept in a per-user cache file. It is one GET to the registry npm itself uses (`NPM_CONFIG_REGISTRY`, then the project's and your `.npmrc`, then `registry.npmjs.org`). It sends no project data and no login token. A `${VAR}` in your own `.npmrc` is filled in as npm does, but never in the project's: a cloned repository could otherwise send any secret in your environment to a server it names. A project `registry=` that uses a variable is skipped. The check runs at most once a day even when many commands run at once, since each one records the attempt before the request goes out. No other command starts it, and the language server and the editor plugins never do.
+To learn about new releases, steno asks the npm registry for `steno-spec`'s metadata at most once a day. The request runs in a separate background process, so no command waits for it, and the answer is kept in a per-user cache file. It is one GET to the registry npm itself uses: `NPM_CONFIG_REGISTRY`, then the project's `.npmrc`, then yours, then `registry.npmjs.org`. The project's `.npmrc` is the one where npm looks for it, beside the nearest `package.json` or `node_modules` at or above the project, so in a monorepo it is usually the one at the repository root. Yours is `NPM_CONFIG_USERCONFIG` when set, otherwise `~/.npmrc`. npm's global config file is not read; set `NPM_CONFIG_REGISTRY` if your registry is named only there. It sends no project data and no login token. A `${VAR}` in your own `.npmrc` is filled in as npm does, but never in the project's: a cloned repository could otherwise send any secret in your environment to a server it names. A project `registry=` that uses a variable is skipped. The cache remembers which registry answered, and a newer release is only reported while that registry is still the one in use, so a repository whose `.npmrc` names its own registry cannot change the notice you see in other projects. The check runs at most once a day even when many commands run at once, since each one records the attempt before the request goes out. No other command starts it, `steno update --check` does not either, and so the language server and the editor plugins never do.
 
 Turn it off in any of three ways; the skill checks, which only read local files, keep working:
 

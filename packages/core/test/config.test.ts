@@ -48,53 +48,25 @@ describe('readConfig', () => {
   });
 });
 
-describe('skillsDirs', () => {
-  it('reads a list of folders as written', () => {
-    const r = readConfig(ROOT, memSource('skillsDirs:\n  - .myagent/skills\n  - tools/Skills\n'));
-    expect(r.config.skillsDirs).toEqual(['.myagent/skills', 'tools/Skills']);
-    expect(r.warnings).toEqual([]);
-  });
-
-  it('falls back to an empty list with a warning when the value is not a list of strings', () => {
-    for (const bad of ['skillsDirs: .myagent/skills\n', 'skillsDirs: [1, 2]\n', 'skillsDirs: 3\n', 'skillsDirs: {a: b}\n']) {
-      const r = readConfig(ROOT, memSource(`agents: [claude]\n${bad}`));
-      expect(r.config.skillsDirs).toEqual([]);
-      expect(r.config.agents).toEqual(['claude']);
-      expect(r.warnings).toEqual([{ key: 'skillsDirs', line: 2, kind: 'invalid-value', default: [] }]);
-      expect(r.unreadable).toBeUndefined();
-    }
-  });
-
-  it('reads an empty or null value as no folders, without a warning', () => {
-    for (const none of ['skillsDirs:\n', 'skillsDirs: []\n', 'skillsDirs: ~\n', 'skillsDirs: null\n', 'skillsDirs:   # none yet\n']) {
-      const r = readConfig(ROOT, memSource(`agents: [claude]\n${none}`));
-      expect(r.config.skillsDirs).toEqual([]);
-      expect(r.warnings).toEqual([]);
-    }
-  });
-
-  it('never hands out the shared default list, so a caller may add to what it read', () => {
+describe('readConfig defaults', () => {
+  it('never hands out a shared default list, in the config or in a warning, so a caller may change what it read', () => {
     for (const t of [undefined, 'a: [1\n']) {
-      readConfig(ROOT, memSource(t)).config.skillsDirs.push('x');
-      expect(DEFAULT_CONFIG.skillsDirs).toEqual([]);
-      expect(readConfig(ROOT, memSource(t)).config.skillsDirs).toEqual([]);
+      readConfig(ROOT, memSource(t)).config.agents.push('x');
+      expect(DEFAULT_CONFIG.agents).toEqual([]);
     }
+    const w = readConfig(ROOT, memSource('agents: 3\n')).warnings[0];
+    expect(w).toEqual({ key: 'agents', line: 1, kind: 'invalid-value', default: [] });
+    (w.default as string[]).push('x');
+    expect(DEFAULT_CONFIG.agents).toEqual([]);
+    expect(readConfig(ROOT, memSource('')).config.agents).toEqual([]);
   });
+});
 
-  it('is absent from the file until a caller saves it, then reads back', () => {
-    const root = project();
-    saveConfig(root, { agents: ['claude'] });
-    expect(readFileSync(configPath(root), 'utf8')).not.toMatch(/skillsDirs/);
-    expect(readConfig(root).config.skillsDirs).toEqual([]);
-    saveConfig(root, { skillsDirs: ['.myagent/skills'] });
-    expect(YAML.parse(readFileSync(configPath(root), 'utf8')).skillsDirs).toEqual(['.myagent/skills']);
-    expect(readConfig(root).config).toMatchObject({ agents: ['claude'], skillsDirs: ['.myagent/skills'] });
-  });
-
-  it('is kept byte for byte when only the agents are saved, odd spacing and a malformed value included', () => {
-    const block = 'skillsDirs:\n  # our own agent\n  - .myagent/skills    # spaced out\n  -   tools/Skills\n';
-    const scalar = 'skillsDirs: .myagent/skills # not a list\n';
-    const flow = 'skillsDirs: [ .myagent/skills,  tools/Skills ]   # flow\n';
+describe('saveConfig', () => {
+  it('keeps the rest of the file byte for byte, odd spacing and a value steno cannot read included', () => {
+    const block = 'notes:\n  # our own list\n  - first    # spaced out\n  -   second\n';
+    const scalar = 'notes: just one # not a list\n';
+    const flow = 'notes: [ first,  second ]   # flow\n';
     for (const kept of [block, scalar, flow]) {
       for (const agents of ['agents: [codex]\n', 'agents:\n  - codex\n', '']) {
         const root = project(`ctxBudget:   900 # wide\n${agents}${kept}`);
@@ -108,20 +80,34 @@ describe('skillsDirs', () => {
   });
 
   it('writes YAML that reads back for a flow, an indented or a CRLF file, keeping each line ending', () => {
-    for (const text of ['{agents: [codex], skillsDirs: [a]}\n', '    agents: [codex]\n    skillsDirs: [a]\n', 'agents: [codex]\r\nskillsDirs: [a]\r\n']) {
+    for (const text of ['{agents: [codex], ctxBudget: 900}\n', '    agents: [codex]\n    ctxBudget: 900\n', 'agents: [codex]\r\nctxBudget: 900\r\n']) {
       const root = project(text);
       saveConfig(root, { agents: ['codex', 'claude'] });
-      expect(readConfig(root)).toMatchObject({ config: { agents: ['codex', 'claude'], skillsDirs: ['a'] }, warnings: [] });
+      expect(readConfig(root)).toEqual({ config: { ...DEFAULT_CONFIG, agents: ['codex', 'claude'], ctxBudget: 900 }, warnings: [] });
     }
-    const crlf = project('agents: [codex]\r\nskillsDirs: [a]\r\n');
+    const crlf = project('agents: [codex]\r\nctxBudget: 900\r\n');
     saveConfig(crlf, { agents: ['claude'] });
-    expect(readFileSync(configPath(crlf), 'utf8')).toBe('agents:\r\n  - claude\r\nskillsDirs: [a]\r\n');
+    expect(readFileSync(configPath(crlf), 'utf8')).toBe('agents:\r\n  - claude\r\nctxBudget: 900\r\n');
   });
 
-  it('keeps skillsDirs as written when it comes before agents', () => {
-    const root = project('skillsDirs:   [ x ]  # first\nagents: [codex]\n');
+  it('keeps a key written before agents as it was', () => {
+    const root = project('notes:   [ x ]  # first\nagents: [codex]\n');
     saveConfig(root, { agents: ['claude'] });
-    expect(readFileSync(configPath(root), 'utf8')).toBe('skillsDirs:   [ x ]  # first\nagents:\n  - claude\n');
+    expect(readFileSync(configPath(root), 'utf8')).toBe('notes:   [ x ]  # first\nagents:\n  - claude\n');
+  });
+
+  it("keeps a key's comment on the key's line when its value becomes a list", () => {
+    const root = project();
+    saveConfig(root, { agents: ['claude'] });
+    const text = readFileSync(configPath(root), 'utf8');
+    expect(text).toMatch(/^agents: +# filled by `steno init --agent \.\.\.`\n {2}- claude\n/m);
+    expect(readConfig(root)).toMatchObject({ config: { agents: ['claude'] }, warnings: [] });
+    const crlf = project('agents: []   # mine\r\nctxBudget: 900\r\n');
+    saveConfig(crlf, { agents: ['codex', 'claude'] });
+    expect(readFileSync(configPath(crlf), 'utf8')).toBe('agents:   # mine\r\n  - codex\r\n  - claude\r\nctxBudget: 900\r\n');
+    const none = project('agents: [codex]   # mine\n');
+    saveConfig(none, { agents: [] });
+    expect(readFileSync(configPath(none), 'utf8')).toBe('agents: []   # mine\n');
   });
 
   it('adds the key to a file with no trailing newline, and sets a key left empty', () => {
@@ -157,7 +143,6 @@ describe('bad configuration never changes a good setting', () => {
     ctxBudget: fc.integer({ min: 1, max: 1e6 }), steeringBudget: fc.integer({ min: 1, max: 1e6 }),
     reviewer: fc.constantFrom('default', 'egm'),
     agents: fc.array(fc.stringMatching(/^[a-z]{1,8}$/), { maxLength: 4 }),
-    skillsDirs: fc.array(folder, { maxLength: 3 }),
   });
   const invalidFor: Record<keyof Config, fc.Arbitrary<unknown>> = {
     specsDir: fc.oneof(fc.constant(''), fc.integer(), fc.boolean(), fc.constant(null), fc.array(fc.string())),
@@ -166,7 +151,6 @@ describe('bad configuration never changes a good setting', () => {
     steeringBudget: fc.oneof(fc.integer({ max: 0 }), fc.string(), fc.boolean()),
     reviewer: fc.string().filter(s => s !== 'default' && s !== 'egm'),
     agents: fc.oneof(fc.string(), fc.integer(), fc.array(fc.integer(), { minLength: 1 })),
-    skillsDirs: fc.oneof(fc.string(), fc.integer(), fc.boolean(), fc.array(fc.integer(), { minLength: 1 })),
   };
   const unknownKeys = fc.uniqueArray(fc.stringMatching(/^[a-z][a-zA-Z0-9]{0,10}$/).filter(k => !(KEYS as string[]).includes(k)), { maxLength: 4 });
   const replaced = fc.subarray(KEYS).chain(keys =>

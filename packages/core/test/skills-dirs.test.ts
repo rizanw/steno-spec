@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, parse, resolve, sep } from 'node:path';
-import { AGENTS, DEFAULT_CONFIG, checkSkillsDir, realTarget, sameFolder, skillsDirReason, skillsDirRefusal, usableSkillsDirs, type RealPath, type SkillsDirCheck } from '../src/index.js';
+import { AGENTS, DEFAULT_CONFIG, checkSkillsDir, realTarget, sameFolder, skillsDirReason, usableSkillsDirs, type RealPath, type SkillsDirCheck } from '../src/index.js';
 
 const ROOT = resolve('/proj');
 const at = (...segs: string[]) => join(ROOT, ...segs);
@@ -163,14 +163,6 @@ describe('refusal texts', () => {
     expect(skillsDirReason(refused('.agents'))).toBe('collides with .agents/skills');
     expect(skillsDirReason(refused('.trae/skills'))).toBe('is the skills folder of trae');
     expect(skillsDirReason(refused('.trae/skills/mine'))).toBe('is inside the skills folder of trae');
-  });
-
-  it('names the option and the folder as typed, and points at --agent for a known agent', () => {
-    expect(skillsDirRefusal('../x', refused('../x'))).toBe('--skills-dir ../x is outside the project');
-    expect(skillsDirRefusal('.agents', refused('.agents'))).toBe('--skills-dir .agents collides with .agents/skills');
-    expect(skillsDirRefusal('.', refused('.'))).toBe('--skills-dir . collides with .agents/skills');
-    expect(skillsDirRefusal('.trae/skills', refused('.trae/skills'))).toBe('--skills-dir .trae/skills is the skills folder of trae; use --agent trae');
-    expect(skillsDirRefusal('.trae/skills/mine', refused('.trae/skills/mine'))).toBe('--skills-dir .trae/skills/mine is inside the skills folder of trae; use --agent trae');
   });
 });
 

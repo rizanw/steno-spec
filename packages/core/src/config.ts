@@ -15,10 +15,8 @@ export interface Config {
   /** Who reviews a spec stage. default: steno's own read-only reviewers. egm: hand the packet to EGM when it is installed. */
   reviewer: 'default' | 'egm';
   agents: string[];
-  /** Folders that receive the skills for an agent steno has no entry for, relative to the project. Recorded as written; checked when used. */
-  skillsDirs: string[];
 }
-export const DEFAULT_CONFIG: Config = { specsDir: '.steno/specs', steeringDir: '.steno/steering', ctxBudget: 1500, steeringBudget: 4000, reviewer: 'default', agents: [], skillsDirs: [] };
+export const DEFAULT_CONFIG: Config = { specsDir: '.steno/specs', steeringDir: '.steno/steering', ctxBudget: 1500, steeringBudget: 4000, reviewer: 'default', agents: [] };
 
 /** Walk up from `from` to the directory holding `.steno/`; fall back to `from`. */
 export function findProjectRoot(from = process.cwd()): string {
@@ -48,16 +46,15 @@ const ACCEPTS: { [K in keyof Config]: (v: unknown) => boolean } = {
   steeringBudget: isPosInt,
   reviewer: v => v === 'default' || v === 'egm',
   agents: isStrings,
-  skillsDirs: isStrings,
 };
 
 const outside = (root: string, dir: string) => { const rel = relative(resolve(root), resolve(root, dir)); return rel.startsWith('..') || isAbsolute(rel); };
 
 /** Read `.steno/config.yaml` without throwing. Unknown keys are ignored and bad values take their default, each with a warning. */
 export function readConfig(root: string, src: FileSource = diskSource): ConfigRead {
-  const config: Config = { ...DEFAULT_CONFIG, agents: [...DEFAULT_CONFIG.agents], skillsDirs: [...DEFAULT_CONFIG.skillsDirs] };
+  const config: Config = { ...DEFAULT_CONFIG, agents: [...DEFAULT_CONFIG.agents] };
   const warnings: ConfigWarning[] = [];
-  const unreadable = (reason: string): ConfigRead => ({ config: { ...DEFAULT_CONFIG, agents: [], skillsDirs: [] }, warnings: [], unreadable: reason });
+  const unreadable = (reason: string): ConfigRead => ({ config: { ...DEFAULT_CONFIG, agents: [] }, warnings: [], unreadable: reason });
   const r = src.read(configPath(root));
   if (!r) return { config, warnings };
   if ('error' in r) return unreadable(`.steno/config.yaml ${r.error}`);
@@ -71,11 +68,10 @@ export function readConfig(root: string, src: FileSource = diskSource): ConfigRe
     const line = lineCounter.linePos((pair.key as { range?: [number, number, number] } | null)?.range?.[0] ?? 0).line;
     if (!Object.hasOwn(ACCEPTS, key)) { warnings.push({ key, line, kind: 'unknown-key' }); continue; }
     const k = key as keyof Config;
-    const raw: unknown = (pair.value as { toJSON?: () => unknown } | null)?.toJSON?.() ?? null;
-    // A bare `skillsDirs:` is what someone leaves after deleting the last folder; it means none, not a mistake.
-    const value = k === 'skillsDirs' && raw === null ? [] : raw;
+    const value: unknown = (pair.value as { toJSON?: () => unknown } | null)?.toJSON?.() ?? null;
     if (ACCEPTS[k](value)) (config as unknown as Record<string, unknown>)[k] = value;
-    else warnings.push({ key, line, kind: 'invalid-value', default: DEFAULT_CONFIG[k] });
+    // a copy, so a caller that changes the warning's default cannot change the default of every later read
+    else warnings.push({ key, line, kind: 'invalid-value', default: structuredClone(DEFAULT_CONFIG[k]) });
   }
   for (const k of ['specsDir', 'steeringDir'] as const)
     if (outside(root, config[k])) return unreadable(`.steno/config.yaml: ${k} "${config[k]}" is outside the project root`);
@@ -100,7 +96,7 @@ export function saveConfig(root: string, cfg: Partial<Config>): void {
 
 /**
  * `text` with the top-level `key` set to `value`. Only that entry's text is rewritten: printing the whole document
- * again would respace the user's comments and lists, and a malformed `skillsDirs:` must survive exactly as written.
+ * again would respace the user's comments and lists, and a value steno cannot read must survive exactly as written.
  */
 function setKey(text: string, key: string, value: unknown): string {
   const doc = YAML.parseDocument(text);
@@ -120,7 +116,12 @@ function setKey(text: string, key: string, value: unknown): string {
     const node = pair.value as { range?: [number, number, number] } | null;
     const end = node?.range?.[1] ?? (pair.key as { range?: [number, number, number] }).range![1];
     const replaced = text.slice(start, end);
-    out = text.slice(0, start) + (replaced.endsWith('\n') ? entry : entry.slice(0, -eol.length)) + text.slice(end);
+    let body = replaced.endsWith('\n') ? entry : entry.slice(0, -eol.length), after = end;
+    // A one-line value becoming a block list would leave the comment after it on the first item, where it reads as a
+    // note on that item; it belongs to the key, so it moves to the key's line.
+    const comment = replaced.endsWith('\n') ? undefined : /^[ \t]+#[^\r\n]*/.exec(text.slice(end))?.[0];
+    if (comment && body.includes(eol)) { const nl = body.indexOf(eol); body = body.slice(0, nl) + comment + body.slice(nl); after += comment.length; }
+    out = text.slice(0, start) + body + text.slice(after);
   }
   // never leave a file steno itself cannot read back
   return YAML.parseDocument(out).errors.length ? whole() : out;

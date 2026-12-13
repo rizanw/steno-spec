@@ -95,11 +95,6 @@ export function skillsDirReason(check: SkillsDirRefused): string {
   return `${check.inside ? 'is inside' : 'is'} the skills folder of ${check.collides}`;
 }
 
-/** The message `steno init` fails with for a refused `--skills-dir`, pointing at `--agent` when the folder belongs to a known agent. */
-export function skillsDirRefusal(given: string, check: SkillsDirRefused): string {
-  return `--skills-dir ${given} ${skillsDirReason(check)}${check.reason === 'agent' ? `; use --agent ${check.collides}` : ''}`;
-}
-
 /**
  * The recorded folders steno manages now: each entry that still passes the check, under its checked path, one per
  * folder with the first spelling winning. An entry that no longer passes is reported with the spelling recorded and

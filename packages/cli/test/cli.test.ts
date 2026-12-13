@@ -267,6 +267,29 @@ describe('steno CLI', () => {
     }
   }, 20000);
 
+  // A registry address that never answers leaves a connection attempt open after the request is aborted. That needs a
+  // network that drops packets, so a preloaded timer stands in for it: anything still holding the process open.
+  it('the background release check exits once the cache is written, even with something still holding the process open', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'steno-cli-'));
+    const server = createServer((_, res) => { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ 'dist-tags': { latest: '99.0.0' } })); });
+    await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+    try {
+      const { port } = server.address() as { port: number };
+      const file = join(dir, 'cache', 'release.json');
+      const env = { ...process.env, NODE_OPTIONS: '--import=data:text/javascript,setInterval(()=>{},1000)' };
+      const p = spawn(process.execPath, [BIN, 'release-check', `http://127.0.0.1:${port}/`, file], { cwd: dir, env, stdio: 'ignore' });
+      const code = await new Promise<number | null | 'hung'>(resolve => {
+        const timer = setTimeout(() => { p.kill(); resolve('hung'); }, 8000);
+        p.on('close', c => { clearTimeout(timer); resolve(c); });
+      });
+      expect(code).toBe(0);
+      expect(readReleaseCache(file).latest).toBe('99.0.0');
+    } finally {
+      server.closeAllConnections();
+      await new Promise(r => server.close(r));
+    }
+  }, 20000);
+
   it('init sets up .steno, the canonical skills and per-agent skills', () => {
     const { dir, steno } = project();
     const r = steno('init', '--agent', 'claude,codex');

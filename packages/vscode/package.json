@@ -27,7 +27,7 @@
     "coding-agent"
   ],
   "engines": {
-    "vscode": "^1.125.0"
+    "vscode": "^1.110.0"
   },
   "icon": "media/icon.png",
   "main": "./dist/extension.js",
@@ -589,13 +589,13 @@
   "devDependencies": {
     "@steno/core": "workspace:*",
     "@steno/host": "workspace:*",
-    "@types/vscode": "1.125.0",
+    "@types/vscode": "1.110.0",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "fast-check": "^4.11.0",
     "ovsx": "^1.4.0",
     "steno-spec": "workspace:*",
-    "vscode-languageclient": "^11.0.0"
+    "vscode-languageclient": "^12.0.0"
   }
 }

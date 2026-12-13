@@ -212,7 +212,7 @@ describe('loadUpdateInputs', () => {
     ['deleted', (dir: string) => rmSync(dir, { recursive: true, force: true }), { install: true, backup: [] }],
     ['replaced by a real folder of unknown content', (dir: string) => { rmSync(dir, { recursive: true, force: true }); write(dir, { 'SKILL.md': '# run, mine\n' }); },
       { refuse: { reason: 'edited-skills', findings: [expect.objectContaining({ file: '.claude/skills/steno-run', rule: 'skills/edited' })] } }],
-  ])('finds a linked agent skill that was %s, and the refresh puts it back', (_, spoil, plan) => {
+  ])('finds a linked agent skill that was %s, plans for it, and a full install puts it back', (_, spoil, plan) => {
     const src = shippedSrc(), root = project(['claude']);
     installSkills(root, src, ['claude'], () => 'link', '0.3.0');
     spoil(join(root, '.claude', 'skills', 'steno-run'));

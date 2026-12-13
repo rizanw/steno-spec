@@ -63,7 +63,7 @@ steno init --agent claude,codex,cursor
 
 ### `steno update`
 
-Reinstalls the project's steno skills and reviewer definitions from the steno you are running, for every agent in `.steno/config.yaml`. Each agent's folder stays linked or copied the way it is now. Nothing in `.steno/` or `AGENTS.md` changes. Run it after you update the CLI.
+Reinstalls the project's steno skills and reviewer definitions from the steno you are running, for every agent in `.steno/config.yaml`. Each agent's folder stays linked or copied the way it is now. `AGENTS.md` and your config, specs and steering do not change; the only thing it may add under `.steno/` is the backup described below. Run it after you update the CLI.
 
 ```bash
 npm install -g steno-spec

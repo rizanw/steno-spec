@@ -97,7 +97,8 @@ Design skill
 /** The `steno update --help` details: what it refuses and why, so a refusal message can stay one line. */
 export const UPDATE_HELP = `
 Reinstalls steno's skills and reviewer definitions from this steno, for every agent in .steno/config.yaml,
-linking or copying each agent's folder the way it is installed now. Nothing in .steno/ or AGENTS.md changes.
+linking or copying each agent's folder the way it is installed now. AGENTS.md and your config, specs and
+steering do not change; it only ever adds the backup described below under .steno/.
 
 Refuses, changing no file, when:
   the project is not set up         run steno init first

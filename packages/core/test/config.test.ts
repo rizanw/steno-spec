@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import YAML from 'yaml';
-import { readConfig, loadConfig, configPath, DEFAULT_CONFIG, StenoError, type Config, type FileSource } from '../src/index.js';
+import { readConfig, loadConfig, saveConfig, configPath, DEFAULT_CONFIG, StenoError, type Config, type FileSource } from '../src/index.js';
 
 const ROOT = '/proj';
 /** A source holding only the configuration text. */
@@ -45,6 +45,78 @@ describe('readConfig', () => {
     const bad = readConfig(ROOT, memSource('a: [1\n'));
     expect(bad.config).toEqual(DEFAULT_CONFIG);
     expect(bad.warnings).toEqual([]);
+  });
+});
+
+describe('readConfig defaults', () => {
+  it('never hands out a shared default list, in the config or in a warning, so a caller may change what it read', () => {
+    for (const t of [undefined, 'a: [1\n']) {
+      readConfig(ROOT, memSource(t)).config.agents.push('x');
+      expect(DEFAULT_CONFIG.agents).toEqual([]);
+    }
+    const w = readConfig(ROOT, memSource('agents: 3\n')).warnings[0];
+    expect(w).toEqual({ key: 'agents', line: 1, kind: 'invalid-value', default: [] });
+    (w.default as string[]).push('x');
+    expect(DEFAULT_CONFIG.agents).toEqual([]);
+    expect(readConfig(ROOT, memSource('')).config.agents).toEqual([]);
+  });
+});
+
+describe('saveConfig', () => {
+  it('keeps the rest of the file byte for byte, odd spacing and a value steno cannot read included', () => {
+    const block = 'notes:\n  # our own list\n  - first    # spaced out\n  -   second\n';
+    const scalar = 'notes: just one # not a list\n';
+    const flow = 'notes: [ first,  second ]   # flow\n';
+    for (const kept of [block, scalar, flow]) {
+      for (const agents of ['agents: [codex]\n', 'agents:\n  - codex\n', '']) {
+        const root = project(`ctxBudget:   900 # wide\n${agents}${kept}`);
+        saveConfig(root, { agents: ['claude'] });
+        const text = readFileSync(configPath(root), 'utf8');
+        expect(text).toContain(`ctxBudget:   900 # wide\n`);
+        expect(text).toContain(kept);
+        expect(YAML.parse(text).agents).toEqual(['claude']);
+      }
+    }
+  });
+
+  it('writes YAML that reads back for a flow, an indented or a CRLF file, keeping each line ending', () => {
+    for (const text of ['{agents: [codex], ctxBudget: 900}\n', '    agents: [codex]\n    ctxBudget: 900\n', 'agents: [codex]\r\nctxBudget: 900\r\n']) {
+      const root = project(text);
+      saveConfig(root, { agents: ['codex', 'claude'] });
+      expect(readConfig(root)).toEqual({ config: { ...DEFAULT_CONFIG, agents: ['codex', 'claude'], ctxBudget: 900 }, warnings: [] });
+    }
+    const crlf = project('agents: [codex]\r\nctxBudget: 900\r\n');
+    saveConfig(crlf, { agents: ['claude'] });
+    expect(readFileSync(configPath(crlf), 'utf8')).toBe('agents:\r\n  - claude\r\nctxBudget: 900\r\n');
+  });
+
+  it('keeps a key written before agents as it was', () => {
+    const root = project('notes:   [ x ]  # first\nagents: [codex]\n');
+    saveConfig(root, { agents: ['claude'] });
+    expect(readFileSync(configPath(root), 'utf8')).toBe('notes:   [ x ]  # first\nagents:\n  - claude\n');
+  });
+
+  it("keeps a key's comment on the key's line when its value becomes a list", () => {
+    const root = project();
+    saveConfig(root, { agents: ['claude'] });
+    const text = readFileSync(configPath(root), 'utf8');
+    expect(text).toMatch(/^agents: +# filled by `steno init --agent \.\.\.`\n {2}- claude\n/m);
+    expect(readConfig(root)).toMatchObject({ config: { agents: ['claude'] }, warnings: [] });
+    const crlf = project('agents: []   # mine\r\nctxBudget: 900\r\n');
+    saveConfig(crlf, { agents: ['codex', 'claude'] });
+    expect(readFileSync(configPath(crlf), 'utf8')).toBe('agents:   # mine\r\n  - codex\r\n  - claude\r\nctxBudget: 900\r\n');
+    const none = project('agents: [codex]   # mine\n');
+    saveConfig(none, { agents: [] });
+    expect(readFileSync(configPath(none), 'utf8')).toBe('agents: []   # mine\n');
+  });
+
+  it('adds the key to a file with no trailing newline, and sets a key left empty', () => {
+    const root = project('ctxBudget: 900');
+    saveConfig(root, { agents: ['claude'] });
+    expect(readFileSync(configPath(root), 'utf8')).toBe('ctxBudget: 900\nagents:\n  - claude\n');
+    const empty = project('agents:\nctxBudget: 900\n');
+    saveConfig(empty, { agents: ['codex'] });
+    expect(readFileSync(configPath(empty), 'utf8')).toBe('agents:\n  - codex\nctxBudget: 900\n');
   });
 });
 

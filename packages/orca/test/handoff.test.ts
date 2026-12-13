@@ -149,13 +149,13 @@ describe('hand-off', () => {
     const running: Listed[] = [
       { terminalId: 't2', title: 'Claude Code', agent: 'claude', state: 'working', stateStartedAt: 0 },
       { terminalId: null, title: 'Claude Chat', agent: 'claude', state: 'waiting', stateStartedAt: 0 },
-      { terminalId: 't3', title: 'pi', agent: 'pi', state: 'waiting', stateStartedAt: 0 },
+      { terminalId: 't3', title: 'kimi', agent: 'kimi', state: 'waiting', stateStartedAt: 0 },
       { terminalId: 't4', title: null, agent: 'codex', state: 'done', stateStartedAt: 0 },
     ];
     const { orca } = fakeOrca({ running });
     expect(await runningAgents(orca, 'ws1')).toEqual([{ terminalId: 't2', agent: 'claude', title: 'Claude Code' }, { terminalId: 't4', agent: 'codex', title: null }]);
     expect(stenoAgent('claude')).toBe('claude');
-    expect(stenoAgent('pi')).toBeUndefined();
+    expect(stenoAgent('kimi')).toBeUndefined();
   });
 
   it('names the workspace to agents.list only where Orca takes it', async () => {
@@ -175,6 +175,9 @@ describe('hand-off', () => {
     expect(launchable()).toEqual(AGENTS.map(a => a.key).filter(key => orcaAgent(key)));
     expect(launchable()).toContain('claude');
     expect(orcaAgent('no-such-agent')).toBeUndefined();
+    expect(orcaAgent('qwen')).toBe('qwen-code');
+    for (const key of ['codebuddy', 'grok', 'qoder', 'pi', 'droid', 'devin', 'muse', 'zcode', 'hermes', 'dsh']) expect(orcaAgent(key)).toBe(key);
+    expect(launchable()).not.toContain('amp');
   });
 
   it('starts nothing for an agent Orca cannot start', async () => {

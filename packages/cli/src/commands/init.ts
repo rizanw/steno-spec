@@ -33,7 +33,10 @@ export function register(program: Command): void {
       const ctx = ctxFromOpts(program.opts());
       if (opts.listAgents) {
         const agents = AGENTS.map(({ key, label }) => ({ key, label }));
-        out(ctx, { agents }, () => agents.map(a => `${a.key.padEnd(11)} ${a.label}`).join('\n'));
+        // The widths follow the longest key and label, so a longer one added to the table keeps the columns straight.
+        const width = (pick: (a: typeof AGENTS[number]) => string) => Math.max(...AGENTS.map(a => pick(a).length));
+        const keyWidth = width(a => a.key), labelWidth = width(a => a.label);
+        out(ctx, { agents }, () => AGENTS.map(a => `${a.key.padEnd(keyWidth)}  ${a.label.padEnd(labelWidth)}  ${a.skillsDir}/`).join('\n'));
         return;
       }
       // An explicit --root is taken as given, so a project nested inside another steno project

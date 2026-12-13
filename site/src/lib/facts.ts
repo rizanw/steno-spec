@@ -46,6 +46,22 @@ export function supportedAgents(agentsMd: string): string[] {
   return agents;
 }
 
+/** The best-known agents, which the landing page names so the list reads at a glance; the docs table holds the rest. */
+export const FEATURED_AGENTS = [
+  'Claude Code', 'OpenAI Codex', 'OpenCode', 'DeepSeek Harness', 'Google Antigravity', 'GitHub Copilot', 'Cursor',
+  'Gemini CLI', 'Kiro', 'Kilo Code', 'Qwen Code', 'Grok Build', 'MiniMax Code', 'Muse Code', 'Hermes',
+];
+
+/**
+ * The `featured` names as `all` spells them, in `featured`'s order, and how many of `all` are left out. A featured
+ * name missing from the agents doc fails the build, so the landing page never names an agent the docs dropped.
+ */
+export function featuredAgents(all: string[], featured: string[]): { shown: string[]; more: number } {
+  const missing = featured.filter(name => !all.includes(name));
+  if (missing.length) throw new Error(`docs/agents.md: the landing page features ${missing.join(', ')}, which the table no longer lists`);
+  return { shown: featured, more: all.length - featured.length };
+}
+
 /** Name, description, licence and repository web address from the CLI's package.json. */
 export function packageFacts(pkgJson: string): PackageFacts {
   const file = 'packages/cli/package.json';

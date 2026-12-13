@@ -1,27 +1,7 @@
 import { cpSync, symlinkSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-
-/**
- * Where each coding agent discovers skills. The canonical copy always lives in
- * `.agents/skills/` (the path the open Agent Skills spec and Codex use); other
- * agents get a symlink. `native: true` means the agent already reads `.agents/skills`.
- */
-export interface AgentTarget {
-  key: string; label: string; skillsDir: string; native?: boolean; note?: string;
-  /** Folder the agent loads named sub-agent definitions from, when its format is known. Reviewers are installed there. */
-  subagentsDir?: string;
-}
-
-export const AGENTS: AgentTarget[] = [
-  { key: 'codex', label: 'OpenAI Codex', skillsDir: '.agents/skills', native: true },
-  { key: 'opencode', label: 'OpenCode', skillsDir: '.agents/skills', native: true },
-  { key: 'antigravity', label: 'Google Antigravity', skillsDir: '.agents/skills', native: true },
-  { key: 'claude', label: 'Claude Code', skillsDir: '.claude/skills', subagentsDir: '.claude/agents' },
-  { key: 'cursor', label: 'Cursor', skillsDir: '.cursor/skills' },
-  { key: 'copilot', label: 'GitHub Copilot', skillsDir: '.github/skills' },
-  { key: 'gemini', label: 'Gemini CLI', skillsDir: '.gemini/skills' },
-  { key: 'kiro', label: 'Kiro', skillsDir: '.kiro/skills', note: 'set specsDir: .kiro/specs in .steno/config.yaml to share specs with Kiro' },
-];
+import { AGENTS, type AgentTarget } from './agent-table.js';
+export { AGENTS, type AgentTarget } from './agent-table.js';
 
 export function agentByKey(key: string): AgentTarget | undefined { return AGENTS.find(a => a.key === key); }
 

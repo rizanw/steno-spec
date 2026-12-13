@@ -139,7 +139,7 @@ Then run **Developer: Reload Window**. A rebuild keeps the same version number, 
 still there, quit VS Code fully and open it again.
 
 The end-to-end tests run the extension inside a real VS Code: `pnpm build`, then `pnpm --filter steno-vscode test:e2e`.
-Set `VSCODE_VERSION=1.125.0` to run them against the oldest supported release.
+Set `VSCODE_VERSION=1.110.0` to run them against the oldest supported release.
 
 ### The Paseo plugin
 

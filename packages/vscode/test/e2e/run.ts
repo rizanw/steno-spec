@@ -1,6 +1,6 @@
 // Launches VS Code with the built extension on a temp project and runs the `*.e2e.ts` files inside it.
 // Run by `pnpm test:e2e` after `pnpm build`. VS Code's version comes from VSCODE_VERSION (default `stable`),
-// so CI can run the oldest supported release (1.125.0) and the current one with the same script.
+// so CI can run the oldest supported release (1.110.0) and the current one with the same script.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

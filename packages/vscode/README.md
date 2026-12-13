@@ -141,7 +141,7 @@ the conversation that wrote what it checks.
 
 ## Requirements
 
-VS Code 1.125 or later, on macOS, Linux or Windows. The bundled server and CLI are the `steno-spec`
+VS Code 1.110 or later, on macOS, Linux or Windows. The bundled server and CLI are the `steno-spec`
 release that matches the extension's version, and they run on the editor's own Node. The extension
 never looks for a `steno` on your PATH or in your `node_modules`.
 

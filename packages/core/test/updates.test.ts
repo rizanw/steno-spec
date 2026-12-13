@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { compareVersions, currentMode, fingerprint, installSkills, isVersion, loadUpdateInputs, planUpdate, readConfig, saveConfig, updateFindings, type UpdateInputs } from '../src/index.js';
@@ -236,6 +236,17 @@ describe('loadUpdateInputs', () => {
     expect(i.agentFolders.map(({ folder, differs }) => ({ folder, differs }))).toEqual([{ folder: '.claude/skills', differs: [] }, { folder: '.cursor/skills', differs: ['steno-run'] }]);
     expect(i.agentFolders[1].prints).toEqual({ 'steno-run': fingerprint(join(root, '.cursor', 'skills', 'steno-run')) });
     expect(i.missing).toEqual([]);
+  });
+
+  it('reads an agent skills folder that links to the main folder as the main folder, neither missing nor differing', () => {
+    const src = shippedSrc(), root = project(['claude']);
+    installSkills(root, src, [], () => 'link', '0.3.0');
+    mkdirSync(join(root, '.claude'), { recursive: true });
+    symlinkSync(join(root, '.agents', 'skills'), join(root, '.claude', 'skills'), 'junction');
+    installSkills(root, src, ['claude'], a => currentMode(root, a), '0.3.0');
+    const i = loadUpdateInputs(root, src, '0.3.0');
+    expect([i.agentFolders, i.missing]).toEqual([[], []]);
+    expect(planUpdate(i, { force: false })).toEqual({ upToDate: true, restamp: false });
   });
 
   // Holds whether the install linked or, where symlinks are refused, copied: either way the entry is gone or stale.

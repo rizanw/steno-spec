@@ -4,7 +4,7 @@ import { agentByKey, REVIEWER_AGENT_PREFIX } from './agents.js';
 import { readConfig } from './config.js';
 import type { UpdateFinding } from './contract.js';
 import { RELEASED_SKILLS } from './released-skills.js';
-import { fingerprint, readStamp, STENO_SKILL_PREFIX, type SkillsStamp } from './skills.js';
+import { fingerprint, readsMainFolder, readStamp, STENO_SKILL_PREFIX, type SkillsStamp } from './skills.js';
 
 /**
  * Everything the update notices depend on, already read from disk, so `updateFindings` stays pure.
@@ -152,8 +152,10 @@ export function loadUpdateInputs(root: string, src: string, version: string, lat
     if (!a) { unknownAgents.push(key); continue; }
     if (a.native) continue;
     const dir = join(root, a.skillsDir);
-    // A folder holding only the user's own skills has none of steno's yet, so it needs them installed as much as an absent one.
-    if (!isDir(dir) || !readdirSync(dir).some(n => n.startsWith(STENO_SKILL_PREFIX))) missing.push(a.skillsDir);
+    // A link to the main folder was compared above. A folder holding only the user's own skills has none of steno's
+    // yet, so it needs them installed as much as an absent one.
+    if (readsMainFolder(root, a)) { /* nothing more to compare */ }
+    else if (!isDir(dir) || !readdirSync(dir).some(n => n.startsWith(STENO_SKILL_PREFIX))) missing.push(a.skillsDir);
     else {
       const prints: Record<string, string | undefined> = {};
       for (const n of Object.keys(shipped)) { const f = fingerprint(join(dir, n)); if (f !== installed[n]) prints[n] = f; }

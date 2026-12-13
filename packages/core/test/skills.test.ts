@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { agentByKey, backupSkills, currentMode, fingerprint, installSkills, planUpdate, readStamp, writeStamp, SKILLS_BACKUP, STAMP_FILE, type InstallResult, type UpdateInputs } from '../src/index.js';
@@ -158,6 +158,25 @@ describe('installSkills', () => {
     expect(currentMode(r, claude)).toBe('link');
     const res = installSkills(r, skillsDir, ['claude'], a => currentMode(r, a), '0.3.0');
     linkedOrFallback(join(r, '.claude', 'skills', 'steno-spec'), res);
+    expect(existsSync(join(r, '.claude', 'agents', 'steno-reviewer-scope.md'))).toBe(true);
+  });
+
+  // A junction needs no Developer Mode on Windows, and elsewhere the type is ignored and a plain link is made.
+  const linkFolder = (target: string, path: string) => { mkdirSync(dirname(path), { recursive: true }); symlinkSync(target, path, 'junction'); };
+
+  it("installs once when the agent's skills folder is a link to the main folder, keeping every skill", () => {
+    const r = project();
+    installSkills(r, skillsDir, [], () => 'link', '0.2.0');
+    linkFolder(join(r, '.agents', 'skills'), join(r, '.claude', 'skills'));
+    // The agent folder holds steno's skills as real folders, which would read as a copied install.
+    expect(currentMode(r, claude)).toBe('link');
+    const res = installSkills(r, skillsDir, ['claude'], a => currentMode(r, a), '0.3.0');
+    expect(res.agents.claude).toBe(join(r, '.agents', 'skills'));
+    for (const name of readdirSync(skillsDir)) {
+      expect(lstatSync(join(r, '.agents', 'skills', name)).isSymbolicLink()).toBe(false);
+      expect(fingerprint(join(r, '.agents', 'skills', name))).toBe(fingerprint(join(skillsDir, name)));
+    }
+    expect(lstatSync(join(r, '.claude', 'skills')).isSymbolicLink()).toBe(true);
     expect(existsSync(join(r, '.claude', 'agents', 'steno-reviewer-scope.md'))).toBe(true);
   });
 

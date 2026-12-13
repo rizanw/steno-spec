@@ -184,7 +184,8 @@ export async function handOff(deps: Deps, server: FolderServer, h: Handoff): Pro
   }
 
   const saved = deps.chooser.current(server.folder, server.tree?.agents);
-  const agent = saved ?? (await deps.chooser.pick(server.tree?.agents));
+  const picked = saved ? undefined : await deps.chooser.pick(server.tree?.agents);
+  const agent = saved ?? picked?.adapter;
   if (!agent) return;
 
   const tree = server.tree;
@@ -218,7 +219,7 @@ export async function handOff(deps: Deps, server: FolderServer, h: Handoff): Pro
   }
 
   // every prompt is answered: from here on the handoff goes ahead
-  if (!saved) await deps.chooser.save(server.folder, agent);
+  if (picked?.keep) await deps.chooser.save(server.folder, agent);
   if (save) await Promise.all(documents.filter(d => dirty.has(d.uri.fsPath)).map(d => d.save()));
 
   const text = render(call, agent.form);

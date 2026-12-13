@@ -122,7 +122,7 @@ describe('Chooser', () => {
     const state = memento();
     const chooser = new Chooser(state, probe, fakePool(project).pool);
     answers.pick = 'Codex CLI (terminal)';
-    expect(await chooser.pick()).toBe(byId('codex'));
+    expect(await chooser.pick()).toEqual({ adapter: byId('codex'), keep: true });
     expect(recorded.picks[0].labels).toEqual(['Copilot Chat', 'Codex CLI (terminal)', 'Copy to clipboard']);
     expect(state.values.size).toBe(0);
   });
@@ -136,7 +136,7 @@ describe('Chooser', () => {
   it('pick offers only the clipboard, with the hint naming the installed agents, when no recorded one is installed', async () => {
     const chooser = new Chooser(memento(), probe, fakePool(project).pool);
     answers.pick = 'Copy to clipboard';
-    expect(await chooser.pick(['gemini'])).toBe(byId('clipboard'));
+    expect(await chooser.pick(['gemini'])).toEqual({ adapter: byId('clipboard'), keep: false });
     expect(recorded.picks[0].labels).toEqual(['Copy to clipboard']);
     expect(recorded.picks[0].placeHolder).toBe(
       'None of the agents this project records can be started here. Run steno init --agent KEY with one of: copilot, codex');
@@ -150,6 +150,19 @@ describe('Chooser', () => {
     expect(saved('gemini').current(W0, ['gemini'])).toBeUndefined();
     expect(saved('codex').current(W0, undefined)).toBe(byId('codex'));
     expect(saved('clipboard').current(W0, [])).toBe(byId('clipboard'));
+  });
+
+  it('current keeps a saved agent while the project lists no agents, and offers every installed one', async () => {
+    const chooser = new Chooser(memento({ [AGENT_KEY]: 'codex' }), probe, fakePool(project).pool);
+    expect(chooser.current(W0, [])).toBe(byId('codex'));
+    await chooser.pick([]);
+    expect(recorded.picks[0].labels).toEqual(['Copilot Chat', 'Codex CLI (terminal)', 'Copy to clipboard']);
+  });
+
+  it('current drops a saved editor extension that is gone even when another adapter with its key is installed', () => {
+    const cli: Probe = { ...probe, exists: p => p === '/bin/claude' };
+    expect(new Chooser(memento({ [AGENT_KEY]: 'claude-code' }), cli, fakePool(project).pool).current(W0, ['claude'])).toBeUndefined();
+    expect(new Chooser(memento({ [AGENT_KEY]: 'claude' }), cli, fakePool(project).pool).current(W0, ['claude'])).toBe(byId('claude'));
   });
 
   it('stops listening and removes the item on dispose', () => {
@@ -188,17 +201,27 @@ describe('the status bar', () => {
     expect(recorded.statusItems[0].text).toBe('$(steno-logo) steno: Codex CLI (terminal)');
   });
 
-  it('judges the saved agent by its folder\'s recorded list alone, never asking the machine', () => {
-    const never = new Proxy({}, { get: () => { throw new Error('the status bar must not probe'); } }) as Probe;
-    const { pool, servers, fire } = fakePool(withAgents(['gemini']));
-    new Chooser(memento({ [AGENT_KEY]: 'gemini' }), never, pool);
+  it('shows a saved agent the hand-off would use: recorded by its folder and installed here', () => {
+    const { pool, servers, fire } = fakePool(withAgents(['codex']));
+    new Chooser(memento({ [AGENT_KEY]: 'codex' }), probe, pool);
     const [item] = recorded.statusItems;
-    expect(item.text).toBe('$(steno-logo) steno: Gemini CLI (terminal)');
-    (servers[0] as { tree?: SpecTree }).tree = withAgents(['codex']);
+    expect(item.text).toBe('$(steno-logo) steno: Codex CLI (terminal)');
+    (servers[0] as { tree?: SpecTree }).tree = withAgents(['gemini']);
     fire();
     expect(item.text).toBe('$(steno-logo) steno: choose agent');
+    new Chooser(memento({ [AGENT_KEY]: 'gemini' }), probe, fakePool(withAgents(['gemini'])).pool);
+    expect(recorded.statusItems[1].text).toBe('$(steno-logo) steno: choose agent');
+  });
+
+  it('does not look for installed agents again on an editor switch', () => {
+    let looks = 0;
+    const counting: Probe = { ...probe, hasExtension: id => { looks++; return probe.hasExtension(id); } };
+    new Chooser(memento({ [AGENT_KEY]: 'codex' }), counting, fakePool(withAgents(['codex'])).pool);
+    const before = looks;
     setActiveEditor('/work/0/a.md');
-    expect(item.text).toBe('$(steno-logo) steno: choose agent');
+    setActiveEditor(undefined);
+    expect(looks).toBe(before);
+    expect(recorded.statusItems[0].text).toBe('$(steno-logo) steno: Codex CLI (terminal)');
   });
 });
 
@@ -243,6 +266,14 @@ describe('steno.agent.choose', () => {
     expect(recorded.picks).toHaveLength(2);
     expect(state.values.get(AGENTS_KEY)).toBeUndefined();
     expect(state.values.get(AGENT_KEY)).toBe('claude');
+  });
+
+  it('saves nothing when the clipboard was the only agent offered', async () => {
+    const { state, run } = setUp(memento(), { ...project, agents: ['gemini'] });
+    answers.pick = 'Copy to clipboard';
+    await run();
+    expect(recorded.picks.map(p => p.labels)).toEqual([['Copy to clipboard']]);
+    expect(state.values.get(AGENTS_KEY)).toBeUndefined();
   });
 
   it('stops at the trust guard in Restricted Mode, before any pick', async () => {

@@ -33,9 +33,19 @@ export function pickerItems(adapters: readonly AgentAdapter[], isDetected: (a: A
  * startable, so the hint never tells the user to set up an agent this machine cannot run.
  */
 export function offer(probe: Probe, recorded: string[] | undefined): { startable: string[]; offered: string[] | undefined } {
-  const startable = [...new Set(ADAPTERS.filter(a => a.key !== undefined && detected(a, probe)).map(a => a.key!))];
+  return offerAmong(ADAPTERS.filter(a => detected(a, probe)), recorded);
+}
+
+function offerAmong(found: readonly AgentAdapter[], recorded: string[] | undefined): { startable: string[]; offered: string[] | undefined } {
+  const startable = [...new Set(found.filter(a => a.key !== undefined).map(a => a.key!))];
   return { startable, offered: offeredKeys(recorded, startable) };
 }
+
+/**
+ * A picked agent, and whether to save it. A pick is not saved when the clipboard was the only choice, so the picker
+ * comes back once one of the recorded agents is installed instead of copying to the clipboard for good.
+ */
+export interface Picked { adapter: AgentAdapter; keep: boolean }
 
 /** The real editor and machine, for detecting agents. PATH is read fresh each time, so an agent installed later is found. */
 export function hostProbe(): Probe {
@@ -51,13 +61,31 @@ const isProject = (s: FolderServer) => s.tree !== undefined && s.tree.notSetUp !
 export class Chooser implements vscode.Disposable {
   private readonly item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
   private readonly watch: vscode.Disposable[];
+  /**
+   * The agents installed here when last looked. The status bar refreshes on every editor switch, too often to read
+   * PATH each time, so it reads this list, which a pool change and every hand-off look again for.
+   */
+  private found: AgentAdapter[] = [];
 
   constructor(private readonly state: vscode.Memento, private readonly probe: Probe, private readonly pool: ServerPool) {
     this.item.name = 'steno agent';
     this.item.tooltip = 'The coding agent steno hands work to from this project folder: click to change it';
     this.item.command = CHOOSE_COMMAND;
+    this.look();
     this.update();
-    this.watch = [pool.onDidChange(() => this.update()), vscode.window.onDidChangeActiveTextEditor(() => this.update())];
+    this.watch = [pool.onDidChange(() => { this.look(); this.update(); }), vscode.window.onDidChangeActiveTextEditor(() => this.update())];
+  }
+
+  private look(): void { this.found = ADAPTERS.filter(a => detected(a, this.probe)); }
+
+  /**
+   * Whether `saved` is still to be used given `recorded`: the clipboard always is, and so is any agent while the
+   * folder's agents are not known. Otherwise the saved adapter itself must be installed, not just another adapter with
+   * its key, so a saved editor extension that was removed is not taken for the CLI of the same agent.
+   */
+  private usable(saved: AgentAdapter, recorded: string[] | undefined): boolean {
+    if (saved.key === undefined || recorded === undefined) return true;
+    return this.found.includes(saved) && keepSaved(saved.key, offerAmong(this.found, recorded).offered) !== undefined;
   }
 
   /** The adapter saved for `folder`, or the old workspace-wide one when the folder has none of its own. */
@@ -69,13 +97,14 @@ export class Chooser implements vscode.Disposable {
   }
 
   /**
-   * The agent saved for `folder`, or `undefined` if none was picked yet, the saved one no longer exists, or `recorded`
-   * (the folder's agents) leaves it out of the picker. The clipboard is always kept.
+   * The agent saved for `folder`, or `undefined` if none was picked yet, the saved one no longer exists, is no longer
+   * installed, or `recorded` (the folder's agents) leaves it out of the picker. The clipboard is always kept.
    */
   current(folder: vscode.WorkspaceFolder, recorded?: string[]): AgentAdapter | undefined {
+    this.look();
+    this.update();
     const saved = this.saved(folder);
-    if (!saved || saved.key === undefined || recorded === undefined) return saved;
-    return keepSaved(saved.key, offer(this.probe, recorded).offered) === undefined ? undefined : saved;
+    return saved && this.usable(saved, recorded) ? saved : undefined;
   }
 
   /**
@@ -83,9 +112,10 @@ export class Chooser implements vscode.Disposable {
    * back out of its own prompts. With no recorded agent installed here, only the clipboard is offered and the
    * placeholder says which agent to set up.
    */
-  async pick(recorded?: string[]): Promise<AgentAdapter | undefined> {
-    const { startable, offered } = offer(this.probe, recorded);
-    const items = pickerItems(ADAPTERS, a => detected(a, this.probe), offered).map(adapter => ({
+  async pick(recorded?: string[]): Promise<Picked | undefined> {
+    this.look();
+    const { startable, offered } = offerAmong(this.found, recorded);
+    const items = pickerItems(ADAPTERS, a => this.found.includes(a), offered).map(adapter => ({
       label: adapter.label,
       description: adapter.fillOnly ? 'fills the chat input; you press Enter' : undefined,
       adapter,
@@ -94,7 +124,7 @@ export class Chooser implements vscode.Disposable {
       title: 'Choose the coding agent steno hands work to',
       placeHolder: offered?.length === 0 ? initHint(startable) : 'Only the agents found in this editor and on PATH are listed',
     });
-    return chosen?.adapter;
+    return chosen && { adapter: chosen.adapter, keep: items.length > 1 };
   }
 
   /** Saves the agent for `folder` alone, leaving every other folder's choice as it is, and updates the status bar. */
@@ -119,11 +149,9 @@ export class Chooser implements vscode.Disposable {
   }
 
   private update(): void {
-    // Judged by the folder's recorded list alone: the status bar refreshes on every editor switch, too often to
-    // read PATH, so whether the agent is installed is left to the hand-off.
     const server = this.shown();
     const saved = server && this.saved(server.folder);
-    const chosen = saved && (saved.key === undefined || keepSaved(saved.key, server.tree?.agents) !== undefined) ? saved : undefined;
+    const chosen = saved && this.usable(saved, server.tree?.agents) ? saved : undefined;
     // the logo is the `steno-logo` icon the manifest contributes from media/steno-icons.woff
     this.item.text = `$(steno-logo) steno: ${chosen ? chosen.label : 'choose agent'}`;
     if (hasProject(this.pool.all())) this.item.show();
@@ -145,8 +173,8 @@ export function registerChooser(chooser: Chooser): vscode.Disposable {
     if (!(await guard('Choosing a coding agent'))) return;
     const server = chooser.shown() ?? (await askFolder(chooser.projects()));
     if (!server) return;
-    const a = await chooser.pick(server.tree?.agents);
-    if (a) await chooser.save(server.folder, a);
+    const picked = await chooser.pick(server.tree?.agents);
+    if (picked?.keep) await chooser.save(server.folder, picked.adapter);
   });
 }
 

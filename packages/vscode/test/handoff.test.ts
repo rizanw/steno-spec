@@ -207,6 +207,15 @@ describe('handOff', () => {
       expect(recorded.terminals).toHaveLength(1);
     });
 
+    it('copies but saves nothing when the clipboard was the only agent offered, so the picker comes back', async () => {
+      const d = deps(undefined);
+      answers.pick = 'Copy to clipboard';
+      await handOff(d, server(APP, tree({ agents: ['gemini'] })), RUN);
+      expect(recorded.picks.map(p => p.labels)).toEqual([['Copy to clipboard']]);
+      expect(recorded.clipboard).toEqual(['/steno-run T1 auth']);
+      expect(savedPerFolder(d)).toBeUndefined();
+    });
+
     it('uses the saved agent without asking', async () => {
       await handOff(deps('clipboard'), server(), RUN);
       expect(recorded.picks).toEqual([]);

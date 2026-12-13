@@ -13,5 +13,6 @@ export * from './requests.js';
 export * from './wording.js';
 export * from './paths.js';
 export * from './version.js';
+export * from './handoff-agents.js';
 // A host compares this with what a `steno` on PATH reports; contract.ts holds only data, so it adds no dependency.
 export { PROTOCOL_VERSION } from '../contract.js';

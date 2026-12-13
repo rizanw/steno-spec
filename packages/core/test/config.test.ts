@@ -110,6 +110,29 @@ describe('saveConfig', () => {
     expect(readFileSync(configPath(none), 'utf8')).toBe('agents: []   # mine\n');
   });
 
+  it("keeps a comment on the key's line above a list when the list is rewritten", () => {
+    const root = project('agents: # the ones we use\n  - claude\nctxBudget: 900\n');
+    saveConfig(root, { agents: ['claude', 'codex'] });
+    expect(readFileSync(configPath(root), 'utf8')).toBe('agents: # the ones we use\n  - claude\n  - codex\nctxBudget: 900\n');
+    const crlf = project('agents:   # mine\r\n  - codex\r\n');
+    saveConfig(crlf, { agents: ['claude'] });
+    expect(readFileSync(configPath(crlf), 'utf8')).toBe('agents: # mine\r\n  - claude\r\n');
+  });
+
+  it("keeps a comment on the key's line when the key has no value yet", () => {
+    const root = project('agents: # c\nctxBudget: 900\n');
+    saveConfig(root, { agents: ['claude', 'codex'] });
+    expect(readFileSync(configPath(root), 'utf8')).toBe('agents: # c\n  - claude\n  - codex\nctxBudget: 900\n');
+    expect(readConfig(root)).toMatchObject({ config: { agents: ['claude', 'codex'] }, warnings: [] });
+  });
+
+  it("keeps both comments in their order when the key's line and its one-line value each have one", () => {
+    const root = project('agents:   # c\n  [codex]  # d\n');
+    saveConfig(root, { agents: ['claude', 'codex'] });
+    expect(readFileSync(configPath(root), 'utf8')).toBe('agents: # c  # d\n  - claude\n  - codex\n');
+    expect(readConfig(root)).toMatchObject({ config: { agents: ['claude', 'codex'] }, warnings: [] });
+  });
+
   it('adds the key to a file with no trailing newline, and sets a key left empty', () => {
     const root = project('ctxBudget: 900');
     saveConfig(root, { agents: ['claude'] });

@@ -9,6 +9,7 @@ import { REQUEST_TYPES, type ActResult, type InputOf, type RequestOf, type Reque
 import { buildSnapshot, streamSnapshots } from './worker/snapshot.js';
 import { applyChange, changeOf, CHANGES, type Change, type ChangeRequest } from './worker/changes.js';
 import { bundledCli, createSpec, setUpChoices, setUpWorktree } from './worker/create.js';
+import { initHint } from '@steno/core/host';
 import { launchable } from './worker/agents.js';
 import { copyText, type Copy } from './worker/clipboard.js';
 import { HANDOFF_ACTIONS, handoffFor, launch, nothingToHandOff, promptFor, runningAgents, sendTo, WAIT } from './worker/handoff.js';
@@ -81,9 +82,16 @@ export function liveHandlers(
   // the active worktree's saved agent, read when the worktree changes and kept current by every save
   let defaultAgent: string | undefined;
   const withAgent = (snapshot: Snapshot): Snapshot => (defaultAgent ? { ...snapshot, defaultAgent } : snapshot);
+  // the agents the focused worktree's config lists; `undefined` until its tree arrives
+  const recorded = (at: Active | undefined = active) => at?.server.tree?.agents;
+  // Each load is numbered, and so is every save and worktree switch: a slower, older read must not draw an agent a
+  // newer config already dropped, nor undo an agent the user saved while it was still in flight.
+  let loads = 0;
+  const setAgent = (agent: string | undefined) => { loads++; defaultAgent = agent; refresh(); };
   const loadAgent = async (folder: string) => {
-    const agent = await savedAgent(orca, folder);
-    if (active?.folder !== folder) return;
+    const mine = ++loads;
+    const agent = await savedAgent(orca, folder, recorded());
+    if (mine !== loads || active?.folder !== folder) return;
     defaultAgent = agent;
     refresh();
   };
@@ -93,6 +101,7 @@ export function liveHandlers(
     stream = undefined;
     refresh = () => {};
     failure = undefined;
+    loads++;
     defaultAgent = undefined;
     active = next;
     // a panel left drawing the previous worktree would offer actions on files that are no longer focused
@@ -102,7 +111,16 @@ export function liveHandlers(
     // a steno installed since the last worktree, or a PATH changed with it, shows on the next focus
     void recheck();
     void loadAgent(next.folder);
+    // the Agent line follows the config: an agent dropped from `agents:` stops showing as the saved one
+    let seen = JSON.stringify(recorded(next));
+    const off = next.server.onChange(() => {
+      const now = JSON.stringify(recorded(next));
+      if (now !== seen) { seen = now; void loadAgent(next.folder); }
+    });
+    stream.signal.addEventListener('abort', off, { once: true });
   });
+  // what the panel says when the config records no agent Orca can start; Orca has no clipboard to fall back on
+  const noAgent = () => ({ nothing: initHint(launchable()) });
   const current = async () => (active ? withAgent(await buildSnapshot(active, agentSteno(), failure)) : EMPTY);
   const rowAt = async (at: Active, key: string | undefined) => {
     const { specRows, steeringRows } = await buildSnapshot(at, agentSteno());
@@ -129,18 +147,28 @@ export function liveHandlers(
         }
         if (!active) return { nothing: 'No worktree is focused.' };
         // the CLI runs only once the form is submitted, so a cancelled form creates nothing
-        if (action === 'newSpec') return { form: 'newSpec', choices: launchable() };
+        if (action === 'newSpec') {
+          const choices = launchable(recorded());
+          // "I do" still works with no agent, so the form opens and says which agent to set up
+          return choices.length ? { form: 'newSpec', choices } : { form: 'newSpec', choices, hint: noAgent().nothing };
+        }
         if (action === 'setUp') return setUpChoices(orca, active, run);
-        if (action === 'chooseAgent') return { form: 'defaultAgent', choices: launchable() };
+        if (action === 'chooseAgent') {
+          const choices = launchable(recorded());
+          return choices.length ? { form: 'defaultAgent', choices } : noAgent();
+        }
         if (HANDOFF_ACTIONS.includes(action)) {
           const handoff = handoffFor(await rowAt(active, request.key), action);
           if (!handoff) return { nothing: 'That row does not offer this action any more.' };
           // said before the pick, so the user is not asked for an agent that would get nothing to do
           if (promptFor(handoff, 'plain') === undefined) return nothingToHandOff(orca);
-          const saved = await savedAgent(orca, active.folder);
-          const running = await runningAgents(orca, active.workspaceId);
+          const offered = launchable(recorded());
+          if (!offered.length) return noAgent();
+          const saved = await savedAgent(orca, active.folder, recorded());
+          // a running agent the project does not record is no more offered than one steno would start
+          const running = (await runningAgents(orca, active.workspaceId)).filter(r => offered.includes(r.agent));
           const route = handoffRoute(saved, running);
-          if (route === 'pick') return { form: 'agentPick', key: request.key, choices: launchable(), running };
+          if (route === 'pick') return { form: 'agentPick', key: request.key, choices: offered, running };
           if (route === 'runningPick') return { form: 'agentPick', key: request.key, choices: [saved!], running: running.filter(r => r.agent === saved) };
           const started = await launch(orca, active.workspaceId, handoff, saved!, WAIT, copy);
           return 'launched' in started ? { done: true } : started;
@@ -161,11 +189,16 @@ export function liveHandlers(
           const { action = '', agent, terminal } = request.answers;
           const handoff = handoffFor(await rowAt(active, request.key), action);
           if (!handoff) return { nothing: 'That row does not offer this action any more.' };
+          // checked again here: a pick made before the config changed, or crafted, must not start an unrecorded agent
+          const offered = launchable(recorded());
+          if (agent && !offered.includes(agent)) return { nothing: `This project does not record ${agent}.` };
+          // checked before the pick is saved, so a refused hand-off leaves the worktree's agent as it was
+          const target = terminal ? (await runningAgents(orca, active.workspaceId)).find(r => r.terminalId === terminal) : undefined;
+          if (target && !offered.includes(target.agent)) return { nothing: `This project does not record ${target.agent}.` };
           // the first pick in a worktree becomes its agent, as the VS Code extension saves the first one it is given
-          if (agent && launchable().includes(agent) && await savedAgent(orca, active.folder) === undefined) {
+          if (agent && await savedAgent(orca, active.folder, recorded()) === undefined) {
             await saveAgent(orca, active.folder, agent).catch(() => undefined);
-            defaultAgent = agent;
-            refresh();
+            setAgent(agent);
           }
           if (terminal) {
             const sent = await sendTo(orca, active.workspaceId, terminal, handoff, copy);
@@ -177,11 +210,15 @@ export function liveHandlers(
         }
         if (request.form === 'defaultAgent') {
           const { agent = '' } = request.answers;
-          if (!launchable().includes(agent)) return { nothing: `Orca cannot start ${agent || 'that agent'}.` };
+          if (!launchable(recorded()).length) return noAgent();
+          if (!launchable(recorded()).includes(agent)) return { nothing: `Orca cannot start ${agent || 'that agent'} for this project.` };
           await saveAgent(orca, active.folder, agent);
-          defaultAgent = agent;
-          refresh();
+          setAgent(agent);
           return { done: true };
+        }
+        const { writer, agent } = request.answers;
+        if (request.form === 'newSpec' && writer === 'agent' && agent && !launchable(recorded()).includes(agent)) {
+          return { nothing: `This project does not record ${agent}.` };
         }
         if (request.form === 'newSpec' || request.form === 'setUp') {
           const result = request.form === 'newSpec'

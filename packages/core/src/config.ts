@@ -117,10 +117,22 @@ function setKey(text: string, key: string, value: unknown): string {
     const end = node?.range?.[1] ?? (pair.key as { range?: [number, number, number] }).range![1];
     const replaced = text.slice(start, end);
     let body = replaced.endsWith('\n') ? entry : entry.slice(0, -eol.length), after = end;
+    // A comment on the key's own line is kept there. Before a value on the lines below it sits inside the replaced
+    // text; with no value at all the empty value ends before it, so the splice must also step over it, or it would be
+    // glued onto the last item written and YAML would read it as part of that item.
+    const keyEnd = (pair.key as { range?: [number, number, number] }).range![1];
+    const empty = !node?.range || node.range[0] === node.range[1];
+    const lineEnd = text.slice(keyEnd).search(/\r?\n|$/) + keyEnd;
+    const ownAt = /^[ \t]*:[ \t]*(#[^\r\n]*)/.exec(text.slice(keyEnd, empty ? lineEnd : node!.range![0]));
+    const own = ownAt?.[1];
+    if (ownAt && empty) after = Math.max(after, keyEnd + ownAt[0].length);
     // A one-line value becoming a block list would leave the comment after it on the first item, where it reads as a
-    // note on that item; it belongs to the key, so it moves to the key's line.
-    const comment = replaced.endsWith('\n') ? undefined : /^[ \t]+#[^\r\n]*/.exec(text.slice(end))?.[0];
-    if (comment && body.includes(eol)) { const nl = body.indexOf(eol); body = body.slice(0, nl) + comment + body.slice(nl); after += comment.length; }
+    // note on that item; it belongs to the key, so it moves to the key's line, after the key's own comment.
+    const moved = replaced.endsWith('\n') ? undefined : /^[ \t]+#[^\r\n]*/.exec(text.slice(after))?.[0];
+    const comment = moved && body.includes(eol) ? moved : undefined;
+    if (comment) after += comment.length;
+    const tail = (own ? ` ${own}` : '') + (comment ?? '');
+    if (tail) { const nl = body.indexOf(eol); body = nl < 0 ? body + tail : body.slice(0, nl) + tail + body.slice(nl); }
     out = text.slice(0, start) + body + text.slice(after);
   }
   // never leave a file steno itself cannot read back

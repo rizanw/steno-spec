@@ -183,8 +183,9 @@ export async function handOff(deps: Deps, server: FolderServer, h: Handoff): Pro
     return;
   }
 
-  const saved = deps.chooser.current();
-  const agent = saved ?? (await deps.chooser.pick());
+  const saved = deps.chooser.current(server.folder, server.tree?.agents);
+  const picked = saved ? undefined : await deps.chooser.pick(server.tree?.agents);
+  const agent = saved ?? picked?.adapter;
   if (!agent) return;
 
   const tree = server.tree;
@@ -209,16 +210,16 @@ export async function handOff(deps: Deps, server: FolderServer, h: Handoff): Pro
   let reuse: vscode.Terminal | undefined;
   if (running) {
     const items = [SEND(agent.label), START(agent.label)].map(label => ({ label }));
-    const picked = await vscode.window.showQuickPick(items, {
+    const reuseChoice = await vscode.window.showQuickPick(items, {
       title: `${agent.label} is already running in ${server.folder.name}`,
       placeHolder: 'A new session starts with a clean context; the running one keeps what it has read',
     });
-    if (!picked) return;
-    if (picked.label === SEND(agent.label)) reuse = running;
+    if (!reuseChoice) return;
+    if (reuseChoice.label === SEND(agent.label)) reuse = running;
   }
 
   // every prompt is answered: from here on the handoff goes ahead
-  if (!saved) await deps.chooser.save(agent);
+  if (picked) await deps.chooser.save(server.folder, agent, picked.fallback);
   if (save) await Promise.all(documents.filter(d => dirty.has(d.uri.fsPath)).map(d => d.save()));
 
   const text = render(call, agent.form);

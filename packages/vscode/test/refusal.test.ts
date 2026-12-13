@@ -65,6 +65,7 @@ describe('showRefusal', () => {
     await showRefusal(err, app);
     expect(recorded.picks).toEqual([{
       title: 'auth: fix the requirements lint errors first',
+      placeHolder: 'Open a finding to fix it',
       labels: ['.steno/specs/auth/requirements.md:12', '.steno/specs/auth/requirements.md:30'],
     }]);
     expect(recorded.opened).toEqual([{ uri: 'file:///work/app/.steno/specs/auth/requirements.md', line: 30 }]);

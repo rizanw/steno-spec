@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { currentMode, installSkills, loadUpdateInputs, planUpdate, readConfig, writeStamp, StenoError, type UpdateResult } from '@steno/core';
+import { backupSkills, currentMode, installSkills, loadUpdateInputs, planUpdate, readConfig, writeStamp, StenoError, type UpdateResult } from '@steno/core';
 import { ctxFromOpts, out } from '../io.js';
 import { UPDATE_HELP } from '../help.js';
 import { collectUpdates, reportUpdates } from '../updates.js';
@@ -39,8 +39,7 @@ export function register(program: Command): void {
         const { reason, findings } = plan.refuse;
         if (reason === 'cli-older')
           throw new StenoError('failed', `this steno (${version}) is older than the one that installed the skills (${inputs.stamp!.version}): ${NPM_INSTALL}, or steno update --force`, { reason, findings });
-        const names = findings.map(f => f.file.split('/').pop()).join(', ');
-        throw new StenoError('failed', `skills edited since steno installed them: ${names}; steno update --force overwrites them`, { reason, findings });
+        throw new StenoError('failed', `skills edited since steno installed them: ${findings.map(f => f.file).join(', ')}; steno update --force overwrites them`, { reason, findings });
       }
       if ('upToDate' in plan) {
         // The files already match; only a stale stamp is rewritten, so the out-of-date notice clears.
@@ -49,10 +48,12 @@ export function register(program: Command): void {
         text = 'skills are up to date';
       } else {
         const updated = Object.keys(inputs.shipped).filter(n => inputs.installed[n] !== inputs.shipped[n]).sort();
+        const backedUp = backupSkills(root, plan.backup);
         const r = installSkills(root, src, config.agents, a => currentMode(root, a), version);
-        result = { updated, ...(r.copiedFallback ? { copiedFallback: true as const } : {}) };
+        result = { updated, ...(r.copiedFallback ? { copiedFallback: true as const } : {}), ...(backedUp.length ? { backedUp } : {}) };
         text = [
           updated.length ? `updated ${updated.join(', ')}` : 'reinstalled the skills',
+          ...(backedUp.length ? [`kept your edited copies first: ${backedUp.join(', ')}`] : []),
           ...(r.copiedFallback ? ['symlinks are not allowed here, so the agent folders were copied instead'] : []),
         ].join('\n');
       }

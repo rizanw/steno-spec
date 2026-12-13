@@ -3,11 +3,13 @@ import fc from 'fast-check';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { currentMode, fingerprint, installSkills, loadUpdateInputs, planUpdate, saveConfig, updateFindings, type UpdateInputs } from '../src/index.js';
+import { compareVersions, currentMode, fingerprint, installSkills, isVersion, loadUpdateInputs, planUpdate, saveConfig, updateFindings, type UpdateInputs } from '../src/index.js';
 
 const SHIPPED = { 'steno-run': 'r2', 'steno-spec': 's2' };
+// A copied folder whose differing skills are gone from it, so none of them counts as edited there.
+const gone = (folder: string, differs: string[]) => ({ folder, differs, prints: {} });
 const base = (over: Partial<UpdateInputs> = {}): UpdateInputs => ({
-  version: '0.2.0', shipped: SHIPPED, installed: { ...SHIPPED }, agentFolders: [], missing: [],
+  version: '0.2.0', shipped: SHIPPED, installed: { ...SHIPPED }, agentFolders: [], missing: [], unknownAgents: [],
   stamp: { version: '0.2.0', skills: { ...SHIPPED } }, ...over,
 });
 
@@ -64,8 +66,8 @@ describe('updateFindings', () => {
 
   it('reports each agent folder that differs, and skips one that does not', () => {
     const f = updateFindings(base({ agentFolders: [
-      { folder: '.claude/skills', differs: ['steno-spec', 'steno-run'] },
-      { folder: '.cursor/skills', differs: [] },
+      gone('.claude/skills', ['steno-spec', 'steno-run']),
+      gone('.cursor/skills', []),
     ] }));
     expect(f).toEqual([{
       kind: 'agent-folder-differs', message: 'steno skills in .claude/skills differ from .agents/skills (steno-run, steno-spec): steno update',
@@ -76,7 +78,7 @@ describe('updateFindings', () => {
   it('points to --force when a skill was edited in the main folder, since a plain update refuses then', () => {
     const f = updateFindings(base({
       stamp: { version: '0.2.0', skills: { ...SHIPPED } }, installed: { ...SHIPPED, 'steno-spec': 'mine' },
-      agentFolders: [{ folder: '.cursor/skills', differs: ['steno-run'] }],
+      agentFolders: [gone('.cursor/skills', ['steno-run'])],
     }));
     expect(f).toEqual([{
       kind: 'agent-folder-differs',
@@ -85,13 +87,50 @@ describe('updateFindings', () => {
     }]);
   });
 
+  it('points to --force when a skill was edited in the copied folder itself, since a plain update refuses then too', () => {
+    const f = updateFindings(base({ agentFolders: [{ folder: '.cursor/skills', differs: ['steno-run'], prints: { 'steno-run': 'mine' } }] }));
+    expect(f).toEqual([{
+      kind: 'agent-folder-differs',
+      message: 'steno skills in .cursor/skills differ from .agents/skills (steno-run); steno-run edited in .cursor/skills, which steno update --force overwrites',
+      command: 'steno update --force', folder: '.cursor/skills', skills: ['steno-run'],
+    }]);
+  });
+
+  it('keeps plain steno update for a copied folder holding an older stamped copy', () => {
+    const f = updateFindings(base({ stamp: { version: '0.1.0', skills: { ...SHIPPED, 'steno-run': 'r1' } }, agentFolders: [{ folder: '.cursor/skills', differs: ['steno-run'], prints: { 'steno-run': 'r1' } }] }));
+    expect(f.find(x => x.kind === 'agent-folder-differs')?.command).toBe('steno update');
+  });
+
+  it('names agent keys this steno does not know, last, with the install command', () => {
+    const f = updateFindings(base({ latest: '0.3.0', unknownAgents: ['nobody', 'someone'] }));
+    expect(f.map(x => x.kind)).toEqual(['newer-release', 'unknown-agent']);
+    expect(f[1]).toEqual({
+      kind: 'unknown-agent', command: 'npm install -g steno-spec', agents: ['nobody', 'someone'],
+      message: 'this steno does not know the agents nobody, someone in .steno/config.yaml, so they get no skills: npm install -g steno-spec, or fix the name',
+    });
+  });
+
   it('lists findings in order: release, skills, agent folders', () => {
-    const f = updateFindings(base({ latest: '0.3.0', stamp: { version: '0.1.0', skills: {} }, agentFolders: [{ folder: '.claude/skills', differs: ['steno-run'] }] }));
+    const f = updateFindings(base({ latest: '0.3.0', stamp: { version: '0.1.0', skills: {} }, agentFolders: [gone('.claude/skills', ['steno-run'])] }));
     expect(f.map(x => x.kind)).toEqual(['newer-release', 'skills-outdated', 'agent-folder-differs']);
   });
 
-  it('drops version notices for versions that are not major.minor.patch', () => {
-    for (const odd of ['0.3.0-rc.1', 'latest', '', '1.2', '01.x.3']) {
+  it('orders a prerelease after the release before it and before its own release', () => {
+    expect(compareVersions('0.5.0-rc.1', '0.4.0')).toBeGreaterThan(0);
+    expect(compareVersions('0.5.0-rc.1', '0.5.0')).toBeLessThan(0);
+    expect(compareVersions('0.5.0-rc.2', '0.5.0-rc.10')).toBeLessThan(0);
+    expect(compareVersions('0.5.0-alpha', '0.5.0-alpha.1')).toBeLessThan(0);
+    expect(compareVersions('0.5.0-1', '0.5.0-alpha')).toBeLessThan(0);
+    expect(compareVersions('0.5.0+build.7', '0.5.0')).toBe(0);
+  });
+
+  it('says the CLI is older when a prerelease installed the skills, rather than calling them out of date', () => {
+    const f = updateFindings(base({ version: '0.4.0', stamp: { version: '0.5.0-rc.1', skills: { 'steno-run': 'r3' } } }));
+    expect(f.map(x => x.kind)).toEqual(['cli-older-than-skills']);
+  });
+
+  it('drops version notices for versions that do not parse', () => {
+    for (const odd of ['latest', '', '1.2', '01.x.3', '1.2.3-']) {
       expect(updateFindings(base({ latest: odd }))).toEqual([]);
       expect(updateFindings(base({ stamp: { version: odd, skills: { ...SHIPPED } } }))).toEqual([]);
     }
@@ -103,7 +142,7 @@ describe('updateFindings', () => {
   });
 
   it('never throws or gives a version notice for any version that does not parse', () => {
-    const odd = fc.string().filter(s => !/^\d+\.\d+\.\d+$/.test(s));
+    const odd = fc.string().filter(s => !isVersion(s));
     fc.assert(fc.property(odd, odd, (latest, stamped) => {
       const kinds = updateFindings(base({ latest, stamp: { version: stamped, skills: { ...SHIPPED } } })).map(f => f.kind);
       expect(kinds).not.toContain('newer-release');
@@ -114,7 +153,7 @@ describe('updateFindings', () => {
   it('under an older stamp, names exactly the skills whose stamped fingerprint differs from the shipped one', () => {
     const prints = fc.dictionary(fc.constantFrom('steno-a', 'steno-b', 'steno-c'), fc.constantFrom('x', 'y'));
     fc.assert(fc.property(prints, prints, prints, (shipped, stamped, installed) => {
-      const f = updateFindings({ version: '1.0.0', shipped, installed, stamp: { version: '0.9.0', skills: stamped }, agentFolders: [], missing: [] });
+      const f = updateFindings({ version: '1.0.0', shipped, installed, stamp: { version: '0.9.0', skills: stamped }, agentFolders: [], missing: [], unknownAgents: [] });
       const want = Object.keys(shipped).filter(n => stamped[n] !== shipped[n]).sort();
       expect(f.find(x => x.kind === 'skills-outdated')?.skills ?? []).toEqual(want);
     }));
@@ -162,22 +201,25 @@ describe('loadUpdateInputs', () => {
     installSkills(root, src, ['claude', 'cursor', 'codex'], a => a.key === 'cursor' ? 'copy' : 'link', '0.3.0');
     writeFileSync(join(root, '.cursor', 'skills', 'steno-run', 'SKILL.md'), '# run, stale\n');
     const i = loadUpdateInputs(root, src, '0.3.0');
-    expect(i.agentFolders).toEqual([{ folder: '.claude/skills', differs: [] }, { folder: '.cursor/skills', differs: ['steno-run'] }]);
+    expect(i.agentFolders.map(({ folder, differs }) => ({ folder, differs }))).toEqual([{ folder: '.claude/skills', differs: [] }, { folder: '.cursor/skills', differs: ['steno-run'] }]);
+    expect(i.agentFolders[1].prints).toEqual({ 'steno-run': fingerprint(join(root, '.cursor', 'skills', 'steno-run')) });
     expect(i.missing).toEqual([]);
   });
 
   // Holds whether the install linked or, where symlinks are refused, copied: either way the entry is gone or stale.
+  // A real folder no steno installed is someone's work, so a plain update refuses it; --force puts the link back.
   it.each([
-    ['deleted', (dir: string) => rmSync(dir, { recursive: true, force: true })],
-    ['replaced by an old real folder', (dir: string) => { rmSync(dir, { recursive: true, force: true }); write(dir, { 'SKILL.md': '# run, old\n' }); }],
-  ])('finds a linked agent skill that was %s, and the refresh puts it back', (_, spoil) => {
+    ['deleted', (dir: string) => rmSync(dir, { recursive: true, force: true }), { install: true, backup: [] }],
+    ['replaced by a real folder of unknown content', (dir: string) => { rmSync(dir, { recursive: true, force: true }); write(dir, { 'SKILL.md': '# run, mine\n' }); },
+      { refuse: { reason: 'edited-skills', findings: [expect.objectContaining({ file: '.claude/skills/steno-run', rule: 'skills/edited' })] } }],
+  ])('finds a linked agent skill that was %s, and the refresh puts it back', (_, spoil, plan) => {
     const src = shippedSrc(), root = project(['claude']);
     installSkills(root, src, ['claude'], () => 'link', '0.3.0');
     spoil(join(root, '.claude', 'skills', 'steno-run'));
     const i = loadUpdateInputs(root, src, '0.3.0');
-    expect(i.agentFolders).toEqual([{ folder: '.claude/skills', differs: ['steno-run'] }]);
+    expect(i.agentFolders.map(({ folder, differs }) => ({ folder, differs }))).toEqual([{ folder: '.claude/skills', differs: ['steno-run'] }]);
     expect(updateFindings(i).map(f => [f.kind, f.folder, f.skills])).toEqual([['agent-folder-differs', '.claude/skills', ['steno-run']]]);
-    expect(planUpdate(i, { force: false })).toEqual({ install: true });
+    expect(planUpdate(i, { force: false })).toEqual(plan);
     installSkills(root, src, ['claude'], a => currentMode(root, a), '0.3.0');
     expect(planUpdate(loadUpdateInputs(root, src, '0.3.0'), { force: false })).toEqual({ upToDate: true, restamp: false });
   });
@@ -196,8 +238,10 @@ describe('loadUpdateInputs', () => {
     expect(loadUpdateInputs(root, shippedSrc(false), '0.3.0').missing).toEqual([]);
   });
 
-  it('skips agent keys it does not know', () => {
+  it('lists agent keys it does not know apart, with no folder of theirs to compare or to be missing', () => {
     const src = shippedSrc(), root = project(['nobody']);
-    expect(loadUpdateInputs(root, src, '0.3.0').missing).toEqual([]);
+    const i = loadUpdateInputs(root, src, '0.3.0');
+    expect(i.missing).toEqual([]);
+    expect(i.unknownAgents).toEqual(['nobody']);
   });
 });

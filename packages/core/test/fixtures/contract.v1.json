@@ -492,6 +492,12 @@
         "type": "true",
         "optional": true
       },
+      "backedUp": {
+        "type": {
+          "array": "string"
+        },
+        "optional": true
+      },
       "updates": {
         "type": {
           "array": {
@@ -507,7 +513,8 @@
             "newer-release",
             "skills-outdated",
             "cli-older-than-skills",
-            "agent-folder-differs"
+            "agent-folder-differs",
+            "unknown-agent"
           ]
         }
       },
@@ -533,6 +540,12 @@
       },
       "folder": {
         "type": "string",
+        "optional": true
+      },
+      "agents": {
+        "type": {
+          "array": "string"
+        },
         "optional": true
       }
     }

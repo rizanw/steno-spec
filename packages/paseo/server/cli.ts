@@ -48,7 +48,7 @@ export async function checkSkills(directory: string, run: RunCli = runBundled, l
   return [];
 }
 
-export type Refreshed = { ok: true; updated: string[]; upToDate?: true } | { ok: false; error: core.StructuredError };
+export type Refreshed = { ok: true; updated: string[]; upToDate?: true; backedUp?: string[] } | { ok: false; error: core.StructuredError };
 
 /** Reinstall the directory's skills. Edited skills or skills from a newer steno come back as a refusal to show. */
 export async function refreshSkills(directory: string, run: RunCli = runBundled, log: Log = pluginLog): Promise<Refreshed> {

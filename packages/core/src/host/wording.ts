@@ -44,6 +44,11 @@ export function newerSkillsNotice(plugin: PluginHost): string {
 export function skillsNotices(findings: UpdateFinding[], plugin: PluginHost): SkillsNotice[] {
   const notices: SkillsNotice[] = [];
   if (findings.some(f => f.kind === 'cli-older-than-skills')) notices.push({ text: newerSkillsNotice(plugin), refresh: false });
+  const unknown = [...new Set(findings.filter(f => f.kind === 'unknown-agent').flatMap(f => f.agents ?? []))];
+  if (unknown.length) {
+    const { kind, store } = PLUGINS[plugin];
+    notices.push({ text: `.steno/config.yaml names agents this steno does not know (${unknown.join(', ')}), so they get no skills. Update the steno ${kind} from ${store}, or fix the name.`, refresh: false });
+  }
   const stale = findings.filter(f => f.kind === 'skills-outdated' || f.kind === 'agent-folder-differs');
   if (stale.length) {
     const names = [...new Set(stale.flatMap(f => f.skills ?? []))].sort();
@@ -52,9 +57,10 @@ export function skillsNotices(findings: UpdateFinding[], plugin: PluginHost): Sk
   return notices;
 }
 
-/** What a plugin says once a refresh finished. */
-export function refreshedMessage(r: { updated: string[]; upToDate?: true }): string {
-  return r.upToDate || !r.updated.length ? 'steno skills are up to date.' : `Updated the steno skills: ${r.updated.join(', ')}.`;
+/** What a plugin says once a refresh finished, naming where edited copies were kept, if any were. */
+export function refreshedMessage(r: { updated: string[]; upToDate?: true; backedUp?: string[] }): string {
+  const done = r.upToDate || !r.updated.length ? 'steno skills are up to date.' : `Updated the steno skills: ${r.updated.join(', ')}.`;
+  return r.backedUp?.length ? `${done} Your edited copies were kept first: ${r.backedUp.join(', ')}.` : done;
 }
 
 /**
@@ -63,7 +69,8 @@ export function refreshedMessage(r: { updated: string[]; upToDate?: true }): str
  */
 export function refreshRefusal(error: StructuredError, plugin: PluginHost): string {
   if (error.reason === 'edited-skills') {
-    const names = (error.findings ?? []).map(f => f.file.split('/').pop()).filter(Boolean);
+    // a path, not a bare name: the same skill can be edited in the main folder and in an agent's copied one
+    const names = (error.findings ?? []).map(f => f.file).filter(Boolean);
     return `These steno skills were edited since steno installed them: ${names.join(', ')}. Run \`steno update --force\` to overwrite them.`;
   }
   if (error.reason === 'cli-older') return newerSkillsNotice(plugin);

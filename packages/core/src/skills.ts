@@ -3,7 +3,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rm
 import { dirname, join, relative } from 'node:path';
 import { agentByKey, linkOrCopy, reviewerAgent, REVIEWER_AGENT_PREFIX, type AgentTarget } from './agents.js';
 import type { Diagnostic } from './contract.js';
-import { compareVersions, type UpdateInputs } from './updates.js';
+import { compareVersions, editedSkills, isVersion, type UpdateInputs } from './updates.js';
 
 /**
  * The stamp sits in `.agents/skills/` beside the skills it describes, so a copy or a commit of that folder
@@ -38,11 +38,14 @@ export function fingerprint(dir: string): string | undefined {
   return hash.digest('hex');
 }
 
-/** Missing, not JSON, or without a `version` string: undefined, which every caller reads as an older version. */
+/**
+ * Missing, not JSON, or without a version that parses: undefined, read as no stamp at all. A version that cannot be
+ * ordered could not say whether this steno is older, so trusting its fingerprints could overwrite newer skills.
+ */
 export function readStamp(root: string): SkillsStamp | undefined {
   try {
     const raw = JSON.parse(readFileSync(stampPath(root), 'utf8')) as Partial<SkillsStamp> | null;
-    if (!raw || typeof raw.version !== 'string') return undefined;
+    if (!raw || typeof raw.version !== 'string' || !isVersion(raw.version)) return undefined;
     const skills: Record<string, string> = {};
     if (raw.skills && typeof raw.skills === 'object' && !Array.isArray(raw.skills))
       for (const [k, v] of Object.entries(raw.skills)) if (typeof v === 'string') skills[k] = v;
@@ -65,7 +68,8 @@ export interface InstallResult { skills: string[]; agents: Record<string, string
  * Put the shipped skills from `src` in `.agents/skills/`, link or copy them into each agent's skills folder,
  * write the reviewer sub-agents, then the stamp. It writes nowhere else: `.steno/` and `AGENTS.md` are the
  * caller's, so a refresh of the skills can never touch a project's config, specs or steering.
- * Folders in `.agents/skills/` that steno does not ship are left alone.
+ * Folders in `.agents/skills/` that steno does not ship are left alone. An agent key this steno does not know,
+ * such as one a newer steno wrote to the config, is skipped; `updateFindings` reports it.
  */
 export function installSkills(root: string, src: string, agents: string[], mode: (agent: AgentTarget) => InstallMode, version: string): InstallResult {
   const canonical = join(root, '.agents', 'skills');
@@ -80,7 +84,8 @@ export function installSkills(root: string, src: string, agents: string[], mode:
 
   const linked: Record<string, string> = {};
   let copiedFallback = false;
-  for (const k of agents) {
+  const known = agents.filter(k => agentByKey(k) !== undefined);
+  for (const k of known) {
     const a = agentByKey(k)!;
     if (a.native) { linked[k] = canonical; continue; }
     const dir = join(root, a.skillsDir);
@@ -99,7 +104,7 @@ export function installSkills(root: string, src: string, agents: string[], mode:
   const reviewersSrc = join(src, 'steno-review', 'reviewers');
   const personas = existsSync(reviewersSrc) ? readdirSync(reviewersSrc).filter(f => f.endsWith('.md')).sort() : [];
   const reviewers: Record<string, string[]> = {};
-  for (const k of agents) {
+  for (const k of known) {
     const a = agentByKey(k)!;
     if (!a.subagentsDir || !personas.length) continue;
     const dir = join(root, a.subagentsDir);
@@ -134,13 +139,14 @@ export function currentMode(root: string, agent: AgentTarget): InstallMode {
 export type UpdatePlan =
   | { refuse: { reason: 'cli-older' | 'edited-skills'; findings: Diagnostic[] } }
   | { upToDate: true; restamp: boolean }
-  | { install: true };
+  | { install: true; backup: string[] };
 
 /**
- * What `steno update` should do, decided before any file changes. Only the main folder is checked for edits:
- * a copied agent folder is a copy of the main one and is overwritten from it. A skill missing from the main
- * folder or from the stamp is not an edit, so it is simply installed. With no stamp there is nothing to tell an
- * edit from an old version by, so everything is overwritten.
+ * What `steno update` should do, decided before any file changes. A skill counts as edited when no steno installed
+ * it as it is now (see `editedSkills`), in the main folder or in a copied agent folder; a skill missing from a folder
+ * is not an edit, so it is simply installed. With a stamp, an edit is refused until `--force`. Without one the
+ * project was set up by a steno that recorded nothing, and a copy from an unreleased build would look edited too,
+ * so refusing would stop every such upgrade: the edited folders are listed in `backup` to be kept aside instead.
  */
 export function planUpdate(i: UpdateInputs, opts: { force: boolean }): UpdatePlan {
   const stamp = i.stamp;
@@ -149,14 +155,33 @@ export function planUpdate(i: UpdateInputs, opts: { force: boolean }): UpdatePla
   // --force skips this, so it also restores what no fingerprint covers, such as an edited reviewer definition.
   if (!opts.force && names.every(n => i.installed[n] === i.shipped[n]) && i.agentFolders.every(f => !f.differs.length) && !i.missing.length)
     return { upToDate: true, restamp: !stamp || stamp.version !== i.version || names.some(n => stamp.skills[n] !== i.shipped[n]) };
-  if (stamp && !opts.force) {
-    const edited = names.filter(n => i.installed[n] !== undefined && stamp.skills[n] !== undefined && i.installed[n] !== stamp.skills[n]);
-    if (edited.length) return { refuse: { reason: 'edited-skills', findings: edited.map(n => ({
-      file: `.agents/skills/${n}`, line: 1, severity: 'error' as const, rule: 'skills/edited',
-      message: `${n} was changed since steno installed it; steno update --force overwrites it`,
-    })) } };
-  }
-  return { install: true };
+  if (opts.force) return { install: true, backup: [] };
+  const edited = [
+    ...editedSkills(i, i.installed).map(n => `.agents/skills/${n}`),
+    ...i.agentFolders.flatMap(f => editedSkills(i, f.prints).map(n => `${f.folder}/${n}`)),
+  ];
+  if (!stamp || !edited.length) return { install: true, backup: edited };
+  return { refuse: { reason: 'edited-skills', findings: edited.map(file => ({
+    file, line: 1, severity: 'error' as const, rule: 'skills/edited',
+    message: `${file} was changed since steno installed it; steno update --force overwrites it`,
+  })) } };
+}
+
+/**
+ * Where `steno update` keeps the skills it overwrites without a stamp to tell an edit by. It is outside every agent's
+ * skills folder, so no agent loads a kept copy as a second skill of the same name.
+ */
+export const SKILLS_BACKUP = '.steno/skills-backup';
+
+/** Copy each folder in `paths` (relative to `root`, `/`-separated) under `SKILLS_BACKUP` at the same path, replacing an older copy; returns where each went. */
+export function backupSkills(root: string, paths: string[]): string[] {
+  return paths.map(p => {
+    const dst = join(root, ...SKILLS_BACKUP.split('/'), ...p.split('/'));
+    rmSync(dst, { recursive: true, force: true });
+    mkdirSync(dirname(dst), { recursive: true });
+    cpSync(join(root, ...p.split('/')), dst, { recursive: true, dereference: true });
+    return `${SKILLS_BACKUP}/${p}`;
+  });
 }
 
 /** Every skill steno ships is named `steno-*`; anything else in an agent's folder belongs to the user. */

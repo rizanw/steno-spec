@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { agentByKey, currentMode, fingerprint, installSkills, planUpdate, readStamp, writeStamp, STAMP_FILE, type InstallResult, type UpdateInputs } from '../src/index.js';
+import { agentByKey, backupSkills, currentMode, fingerprint, installSkills, planUpdate, readStamp, writeStamp, SKILLS_BACKUP, STAMP_FILE, type InstallResult, type UpdateInputs } from '../src/index.js';
+import { RELEASED_SKILLS } from '../src/released-skills.js';
 
 const skillsDir = join(__dirname, '..', '..', 'skills', 'skills');
 const read = (name: string) => readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8');
@@ -97,6 +98,7 @@ describe('skills stamp', () => {
     ['without a version', JSON.stringify({ skills: { 'steno-run': 'a' } })],
     ['with a version that is not a string', JSON.stringify({ version: 3, skills: {} })],
     ['null', 'null'],
+    ['with a version that does not parse', JSON.stringify({ version: 'garbage', skills: { 'steno-run': 'a' } })],
   ])('reads a stamp that is %s as undefined', (_, text) => {
     const r = root();
     if (text !== undefined) writeRaw(r, text);
@@ -144,6 +146,13 @@ describe('installSkills', () => {
     expect(stamp.skills['steno-review']).toBe(fingerprint(join(skillsDir, 'steno-review')));
   });
 
+  it('skips an agent key it does not know instead of failing after the main folder was written', () => {
+    const r = project();
+    const res = installSkills(r, skillsDir, ['nobody', 'cursor'], () => 'copy', '0.3.0');
+    expect(Object.keys(res.agents)).toEqual(['cursor']);
+    expect(readStamp(r)?.version).toBe('0.3.0');
+  });
+
   it('installs a configured agent whose folders are missing, linked by default', () => {
     const r = project();
     expect(currentMode(r, claude)).toBe('link');
@@ -174,19 +183,26 @@ describe('installSkills', () => {
 describe('planUpdate', () => {
   const SHIPPED = { 'steno-run': 'r2', 'steno-spec': 's2' };
   const inputs = (over: Partial<UpdateInputs> = {}): UpdateInputs => ({
-    version: '0.3.0', shipped: SHIPPED, installed: { 'steno-run': 'r1', 'steno-spec': 's1' }, agentFolders: [], missing: [],
+    version: '0.3.0', shipped: SHIPPED, installed: { 'steno-run': 'r1', 'steno-spec': 's1' }, agentFolders: [], missing: [], unknownAgents: [],
     stamp: { version: '0.2.0', skills: { 'steno-run': 'r1', 'steno-spec': 's1' } }, ...over,
   });
   const NO = { force: false }, FORCE = { force: true };
+  const INSTALL = { install: true, backup: [] };
+  const edited = (...files: string[]) => ({ refuse: { reason: 'edited-skills', findings: files.map(file => ({
+    file, line: 1, severity: 'error', rule: 'skills/edited', message: `${file} was changed since steno installed it; steno update --force overwrites it`,
+  })) } });
+  const released = RELEASED_SKILLS['steno-run'][0];
 
   it('refuses when the skills were installed by a newer steno, unless forced', () => {
     const i = inputs({ stamp: { version: '0.4.0', skills: { 'steno-run': 'r1', 'steno-spec': 's1' } } });
     expect(planUpdate(i, NO)).toEqual({ refuse: { reason: 'cli-older', findings: [] } });
-    expect(planUpdate(i, FORCE)).toEqual({ install: true });
+    expect(planUpdate(i, FORCE)).toEqual(INSTALL);
   });
 
-  it('never refuses as older on a version that does not parse', () => {
-    expect(planUpdate(inputs({ stamp: { version: '9.0.0-rc.1', skills: { 'steno-run': 'r1', 'steno-spec': 's1' } } }), NO)).toEqual({ install: true });
+  it('refuses skills from a newer prerelease too, and not from an older one', () => {
+    const skills = { 'steno-run': 'r1', 'steno-spec': 's1' };
+    expect(planUpdate(inputs({ stamp: { version: '0.4.0-rc.1', skills } }), NO)).toEqual({ refuse: { reason: 'cli-older', findings: [] } });
+    expect(planUpdate(inputs({ stamp: { version: '0.3.0-rc.1', skills } }), NO)).toEqual(INSTALL);
   });
 
   it('is up to date when everything matches, restamping only a stamp that is missing or from another version', () => {
@@ -197,34 +213,62 @@ describe('planUpdate', () => {
   });
 
   it('reinstalls everything when forced, even when everything matches', () => {
-    expect(planUpdate(inputs({ installed: { ...SHIPPED }, stamp: { version: '0.3.0', skills: { ...SHIPPED } } }), FORCE)).toEqual({ install: true });
+    expect(planUpdate(inputs({ installed: { ...SHIPPED }, stamp: { version: '0.3.0', skills: { ...SHIPPED } } }), FORCE)).toEqual(INSTALL);
   });
 
   it('is not up to date while a copied agent folder differs or an agent folder is missing', () => {
     const same = { installed: { ...SHIPPED }, stamp: { version: '0.3.0', skills: { ...SHIPPED } } };
-    expect(planUpdate(inputs({ ...same, agentFolders: [{ folder: '.cursor/skills', differs: ['steno-run'] }] }), NO)).toEqual({ install: true });
-    expect(planUpdate(inputs({ ...same, missing: ['.claude/skills'] }), NO)).toEqual({ install: true });
+    expect(planUpdate(inputs({ ...same, agentFolders: [{ folder: '.cursor/skills', differs: ['steno-run'], prints: {} }] }), NO)).toEqual(INSTALL);
+    expect(planUpdate(inputs({ ...same, missing: ['.claude/skills'] }), NO)).toEqual(INSTALL);
   });
 
   it('refuses with one diagnostic per skill edited since the stamp, and overwrites them when forced', () => {
     const i = inputs({ installed: { 'steno-run': 'mine', 'steno-spec': 's1' } });
-    expect(planUpdate(i, NO)).toEqual({ refuse: { reason: 'edited-skills', findings: [{
-      file: '.agents/skills/steno-run', line: 1, severity: 'error', rule: 'skills/edited',
-      message: 'steno-run was changed since steno installed it; steno update --force overwrites it',
-    }] } });
-    expect(planUpdate(i, FORCE)).toEqual({ install: true });
+    expect(planUpdate(i, NO)).toEqual(edited('.agents/skills/steno-run'));
+    expect(planUpdate(i, FORCE)).toEqual(INSTALL);
   });
 
   it('does not count a missing skill folder or a skill absent from the stamp as edited', () => {
-    expect(planUpdate(inputs({ installed: { 'steno-run': undefined, 'steno-spec': 's1' } }), NO)).toEqual({ install: true });
-    expect(planUpdate(inputs({ installed: { 'steno-run': 'r1', 'steno-spec': 'other' }, stamp: { version: '0.2.0', skills: { 'steno-run': 'r1' } } }), NO)).toEqual({ install: true });
+    expect(planUpdate(inputs({ installed: { 'steno-run': undefined, 'steno-spec': 's1' } }), NO)).toEqual(INSTALL);
+    expect(planUpdate(inputs({ installed: { 'steno-run': 'r1', 'steno-spec': 'other' }, stamp: { version: '0.2.0', skills: { 'steno-run': 'r1' } } }), NO)).toEqual(INSTALL);
   });
 
-  it('never checks copied agent folders for edits', () => {
-    expect(planUpdate(inputs({ agentFolders: [{ folder: '.cursor/skills', differs: ['steno-run', 'steno-spec'] }] }), NO)).toEqual({ install: true });
+  it('refuses a skill edited in a copied agent folder, naming that folder, and overwrites it when forced', () => {
+    const i = inputs({ agentFolders: [{ folder: '.cursor/skills', differs: ['steno-run', 'steno-spec'], prints: { 'steno-run': 'mine', 'steno-spec': 's1' } }] });
+    expect(planUpdate(i, NO)).toEqual(edited('.cursor/skills/steno-run'));
+    expect(planUpdate(i, FORCE)).toEqual(INSTALL);
   });
 
-  it('overwrites without the edit check when there is no stamp', () => {
-    expect(planUpdate(inputs({ stamp: undefined, installed: { 'steno-run': 'mine', 'steno-spec': 's2' } }), NO)).toEqual({ install: true });
+  it('lets a copied agent folder holding an older steno copy, or none, be overwritten', () => {
+    const prints = { 'steno-run': released, 'steno-spec': undefined };
+    expect(planUpdate(inputs({ agentFolders: [{ folder: '.cursor/skills', differs: ['steno-run', 'steno-spec'], prints }] }), NO)).toEqual(INSTALL);
+  });
+
+  it('without a stamp, overwrites a released version and keeps aside any skill no steno release shipped', () => {
+    const i = inputs({
+      stamp: undefined, installed: { 'steno-run': released, 'steno-spec': 'mine' },
+      agentFolders: [{ folder: '.cursor/skills', differs: ['steno-run'], prints: { 'steno-run': 'mine too' } }],
+    });
+    expect(planUpdate(i, NO)).toEqual({ install: true, backup: ['.agents/skills/steno-spec', '.cursor/skills/steno-run'] });
+    expect(planUpdate(i, FORCE)).toEqual(INSTALL);
+  });
+});
+
+describe('backupSkills', () => {
+  it('copies each folder under the backup folder at the same path, replacing an older copy', () => {
+    const r = mkdtempSync(join(tmpdir(), 'steno-backup-'));
+    const put = (p: string, text: string) => { mkdirSync(dirname(join(r, p)), { recursive: true }); writeFileSync(join(r, p), text); };
+    put('.agents/skills/steno-run/SKILL.md', '# mine\n');
+    put('.cursor/skills/steno-run/SKILL.md', '# mine too\n');
+    put(`${SKILLS_BACKUP}/.agents/skills/steno-run/old.md`, 'old\n');
+    expect(backupSkills(r, ['.agents/skills/steno-run', '.cursor/skills/steno-run'])).toEqual([`${SKILLS_BACKUP}/.agents/skills/steno-run`, `${SKILLS_BACKUP}/.cursor/skills/steno-run`]);
+    expect(readdirSync(join(r, ...SKILLS_BACKUP.split('/'), '.agents', 'skills', 'steno-run'))).toEqual(['SKILL.md']);
+    expect(readFileSync(join(r, ...SKILLS_BACKUP.split('/'), '.cursor', 'skills', 'steno-run', 'SKILL.md'), 'utf8')).toBe('# mine too\n');
+  });
+});
+
+describe('released skill fingerprints', () => {
+  it('name only skills steno still ships', () => {
+    for (const name of Object.keys(RELEASED_SKILLS)) expect(existsSync(join(skillsDir, name)), name).toBe(true);
   });
 });

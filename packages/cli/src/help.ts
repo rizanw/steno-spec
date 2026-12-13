@@ -103,8 +103,12 @@ Refuses, changing no file, when:
   the project is not set up         run steno init first
   this steno is older than the one that installed the skills
                                     npm install -g steno-spec, or --force to install the older skills
-  a skill in .agents/skills was edited since steno installed it
-                                    the error lists each one; --force overwrites them
+  a skill was edited since steno installed it, in .agents/skills or in an agent's copied folder
+                                    the error lists each path; --force overwrites them
+
+With no .steno-stamp (a project set up by steno 0.2.0 or earlier), a skill that matches no released
+steno is copied to .steno/skills-backup/ first instead, and the output names each copy.
+An agent in .steno/config.yaml that this steno does not know gets no skills, and is reported.
 
 --force also reinstalls everything when it is up to date, restoring edited reviewer definitions.
 --check only reports what is out of date and writes nothing.

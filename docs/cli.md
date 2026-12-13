@@ -79,7 +79,11 @@ It refuses, changing no file, when:
 
 - the project is not set up: run `steno init` first;
 - this steno is older than the one that installed the skills: run `npm install -g steno-spec`, or `steno update --force` to install the older skills;
-- a skill in `.agents/skills/` was edited since steno installed it: the error names each one, and `--force` overwrites them.
+- a skill was edited since steno installed it, in `.agents/skills/` or in an agent's copied folder such as `.cursor/skills/`: the error names each one by its path, and `--force` overwrites them.
+
+A project set up before steno recorded what it installed has no `.steno-stamp` in `.agents/skills/`. There, a skill that matches a published steno release is replaced as usual. A skill that matches none, which is most likely your own edit, is copied to `.steno/skills-backup/` at the same path first, and the output names each copy. From then on the stamp is written, and edits are refused as above.
+
+An agent in `.steno/config.yaml` that this steno does not know, such as one a newer steno added, gets no skills; a `steno: …` line names it.
 
 It prints which skills changed, or that they were up to date. Anything still out of date afterwards, such as a newer steno release, follows as `steno: …` lines on standard error.
 
@@ -88,12 +92,13 @@ It prints which skills changed, or that they were up to date. Anything still out
 `steno status`, `steno next` and `steno update` tell you when something is out of date, one `steno: …` line per finding on standard error, each ending with the command that fixes it:
 
 - a newer steno is published (`npm install -g steno-spec`);
-- the project's skills are older than this steno's, or an agent's skills folder no longer matches them (`steno update`, or `steno update --force` when a skill was edited in `.agents/skills`);
-- this steno is older than the one that installed the skills (`npm install -g steno-spec`).
+- the project's skills are older than this steno's, or an agent's skills folder no longer matches them (`steno update`, or `steno update --force` when a skill was edited in `.agents/skills` or in that folder);
+- this steno is older than the one that installed the skills (`npm install -g steno-spec`);
+- `.steno/config.yaml` names an agent this steno does not know (`npm install -g steno-spec`, or fix the name).
 
 With `--json` the lines are not printed; the findings travel in the output as an `updates` list instead: on the result for `status`, on the task for `next` (when no task is left, `next` prints `null` and reports none), and always on the result for `update`. The [JSON contract](json-contract.md#updatefinding) describes each finding. The field is left out when nothing is out of date.
 
-To learn about new releases, steno asks the npm registry for `steno-spec`'s metadata at most once a day. The request runs in a separate background process, so no command waits for it, and the answer is kept in a per-user cache file. It is one GET to the registry npm itself uses (`NPM_CONFIG_REGISTRY`, then the project's and your `.npmrc`, then `registry.npmjs.org`). It sends no project data and no login token. No other command starts it, and the language server and the editor plugins never do.
+To learn about new releases, steno asks the npm registry for `steno-spec`'s metadata at most once a day. The request runs in a separate background process, so no command waits for it, and the answer is kept in a per-user cache file. It is one GET to the registry npm itself uses (`NPM_CONFIG_REGISTRY`, then the project's and your `.npmrc`, then `registry.npmjs.org`). It sends no project data and no login token. A `${VAR}` in your own `.npmrc` is filled in as npm does, but never in the project's: a cloned repository could otherwise send any secret in your environment to a server it names. A project `registry=` that uses a variable is skipped. The check runs at most once a day even when many commands run at once, since each one records the attempt before the request goes out. No other command starts it, and the language server and the editor plugins never do.
 
 Turn it off in any of three ways; the skill checks, which only read local files, keep working:
 

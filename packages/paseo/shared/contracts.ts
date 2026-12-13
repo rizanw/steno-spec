@@ -55,9 +55,9 @@ export type ChangeResult = z.infer<typeof ChangeResult>;
 
 /** What `steno update --check` found in the project's skills; the panel words it with core's wording. */
 export const UpdateFinding = z.object({
-  kind: z.enum(['newer-release', 'skills-outdated', 'cli-older-than-skills', 'agent-folder-differs']),
+  kind: z.enum(['newer-release', 'skills-outdated', 'cli-older-than-skills', 'agent-folder-differs', 'unknown-agent']),
   message: z.string(), command: z.string(), current: z.string().optional(), latest: z.string().optional(),
-  skills: z.array(z.string()).optional(), folder: z.string().optional(),
+  skills: z.array(z.string()).optional(), folder: z.string().optional(), agents: z.array(z.string()).optional(),
 });
 export type UpdateFinding = z.infer<typeof UpdateFinding>;
 
@@ -138,7 +138,7 @@ export const setUp = defineRpc({ name: 'steno.set-up', input: z.object({ workspa
 export const refreshSkills = defineRpc({
   name: 'steno.refresh-skills', input: z.object({ workspaceId }),
   output: z.discriminatedUnion('ok', [
-    z.object({ ok: z.literal(true), updated: z.array(z.string()), upToDate: z.literal(true).optional() }),
+    z.object({ ok: z.literal(true), updated: z.array(z.string()), upToDate: z.literal(true).optional(), backedUp: z.array(z.string()).optional() }),
     z.object({ ok: z.literal(false), error: StructuredError }),
   ]),
 });

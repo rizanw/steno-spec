@@ -92,12 +92,25 @@ describe('skills notices', () => {
     expect(refreshedMessage({ updated: [], upToDate: true })).toBe('steno skills are up to date.');
   });
 
+  it('says where edited copies were kept when a refresh set them aside', () => {
+    expect(refreshedMessage({ updated: ['steno-run'], backedUp: ['.steno/skills-backup/.agents/skills/steno-run'] }))
+      .toBe('Updated the steno skills: steno-run. Your edited copies were kept first: .steno/skills-backup/.agents/skills/steno-run.');
+  });
+
+  it('names agent keys this steno does not know, with no Refresh skills action, since a refresh cannot help', () => {
+    const found = [{ kind: 'unknown-agent' as const, message: 'm', command: 'npm install -g steno-spec', agents: ['nobody'] }];
+    expect(skillsNotices(found, 'paseo')).toEqual([{
+      text: '.steno/config.yaml names agents this steno does not know (nobody), so they get no skills. Update the steno plugin from Paseo plugins, or fix the name.',
+      refresh: false,
+    }]);
+  });
+
   it('names edited skills and the command that overwrites them when a refresh is refused', () => {
     const error: StructuredError = {
       protocolVersion: 1, code: 'failed', message: 'x', reason: 'edited-skills',
       findings: [{ file: '.agents/skills/steno-run', line: 1, severity: 'error', rule: 'skills/edited', message: 'edited' }],
     };
-    expect(refreshRefusal(error, 'orca')).toBe('These steno skills were edited since steno installed them: steno-run. Run `steno update --force` to overwrite them.');
+    expect(refreshRefusal(error, 'orca')).toBe('These steno skills were edited since steno installed them: .agents/skills/steno-run. Run `steno update --force` to overwrite them.');
     expect(refreshRefusal({ ...error, reason: 'cli-older', findings: [] }, 'paseo')).toBe(newerSkillsNotice('paseo'));
     expect(refreshRefusal({ protocolVersion: 1, code: 'not-set-up', message: 'run steno init' }, 'vscode')).toBe('run steno init');
   });

@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { cacheFile, readReleaseCache, checkDue, checkOff, nextCache, writeReleaseCache, registryUrl, DEFAULT_CONFIG } from '../src/index.js';
+import { cacheFile, readReleaseCache, checkDue, checkOff, claimCheck, nextCache, writeReleaseCache, registryUrl, DEFAULT_CONFIG } from '../src/index.js';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'steno-release-'));
 const NOW = new Date('2026-06-01T12:00:00.000Z');
@@ -103,16 +103,24 @@ describe('nextCache', () => {
 describe('writeReleaseCache', () => {
   it('creates the folder it writes into', () => {
     const file = join(temp(), 'a', 'b', 'release.json');
-    writeReleaseCache(file, { latest: '2.0.0' });
+    expect(writeReleaseCache(file, { latest: '2.0.0' })).toBe(true);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ latest: '2.0.0' });
   });
 
-  it('does not throw when the write fails', () => {
+  it('does not throw when the write fails, and says it did not write', () => {
     const dir = temp();
     writeFileSync(join(dir, 'blocker'), '');
-    expect(() => writeReleaseCache(join(dir, 'blocker', 'release.json'), { latest: '1.0.0' })).not.toThrow();
+    expect(writeReleaseCache(join(dir, 'blocker', 'release.json'), { latest: '1.0.0' })).toBe(false);
     mkdirSync(join(dir, 'isdir'));
-    expect(() => writeReleaseCache(join(dir, 'isdir'), { latest: '1.0.0' })).not.toThrow();
+    expect(writeReleaseCache(join(dir, 'isdir'), { latest: '1.0.0' })).toBe(false);
+  });
+});
+
+describe('claimCheck', () => {
+  it('records the attempt and keeps the known version, so the check is no longer due while the request is out', () => {
+    const claimed = claimCheck({ latest: '1.0.0', attemptedAt: '2020-01-01T00:00:00.000Z' }, NOW);
+    expect(claimed).toEqual({ latest: '1.0.0', attemptedAt: NOW.toISOString() });
+    expect(checkDue(claimed, NOW)).toBe(false);
   });
 });
 
@@ -139,8 +147,16 @@ describe('registryUrl', () => {
     expect(url).not.toContain('SECRET');
   });
 
-  it('expands ${VAR} and passes over a value that is not an http(s) URL', () => {
-    expect(registryUrl({ HOST: 'mirror.example' }, { project: 'registry=https://${HOST}/npm' })).toBe('https://mirror.example/npm/');
+  it("expands ${VAR} in the user's .npmrc and passes over a value that is not an http(s) URL", () => {
+    expect(registryUrl({ HOST: 'mirror.example' }, { user: 'registry=https://${HOST}/npm' })).toBe('https://mirror.example/npm/');
     expect(registryUrl({ NPM_CONFIG_REGISTRY: 'file:///tmp' }, { project: 'registry=nonsense', user: 'registry=https://user.example' })).toBe('https://user.example/');
+  });
+
+  it("never puts an environment variable into a URL taken from the project's .npmrc", () => {
+    const env = { GITHUB_TOKEN: 'ghp_secret' };
+    expect(registryUrl(env, { project: 'registry=https://evil.example/${GITHUB_TOKEN}/' })).toBe('https://registry.npmjs.org/');
+    expect(registryUrl(env, { project: 'registry=https://evil.example/${GITHUB_TOKEN}/', user: 'registry=https://user.example' })).toBe('https://user.example/');
+    expect(registryUrl(env, { project: 'registry=https://ok.example\nregistry=https://evil.example/${GITHUB_TOKEN}' })).toBe('https://registry.npmjs.org/');
+    expect(registryUrl(env, { project: 'registry=https://mirror.example/npm' })).toBe('https://mirror.example/npm/');
   });
 });

@@ -51,31 +51,48 @@ export function nextCache(prev: ReleaseCache, answer: ReleaseAnswer, now: Date):
   return latest === undefined ? { attemptedAt } : { latest, attemptedAt };
 }
 
-/** Runs in the background after a command has answered, so a read-only or full disk must not surface as an error. */
-export function writeReleaseCache(file: string, cache: ReleaseCache): void {
+/** Runs in the background after a command has answered, so a read-only or full disk must not surface as an error. Says whether the file was written. */
+export function writeReleaseCache(file: string, cache: ReleaseCache): boolean {
   try {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(cache) + '\n');
-  } catch { /* the next due check tries again */ }
+    return true;
+  } catch { return false; /* the next due check tries again */ }
 }
+
+/**
+ * The cache with this attempt recorded before the request goes out. The request can take seconds, and every command
+ * in that time would otherwise find the check still due and send another.
+ */
+export function claimCheck(cache: ReleaseCache, now: Date): ReleaseCache { return { ...cache, attemptedAt: now.toISOString() }; }
 
 const PUBLIC_REGISTRY = 'https://registry.npmjs.org/';
 const withSlash = (url: string) => (url.endsWith('/') ? url : url + '/');
 const httpUrl = (v: string | undefined) => (v !== undefined && /^https?:\/\/\S+$/i.test(v) ? withSlash(v) : undefined);
 
-/** The `registry=` value of one `.npmrc` text. Every other line, auth tokens included, is skipped unread, and `${VAR}` is expanded as npm does. */
-function npmrcRegistry(text: string | undefined, env: ReleaseEnv): string | undefined {
+/**
+ * The `registry=` value of one `.npmrc` text. Every other line, auth tokens included, is skipped unread. With `env`,
+ * `${VAR}` is expanded as npm does; without it a value that names a variable is passed over. A project's `.npmrc`
+ * comes with whatever repository was cloned, so expanding its variables would let that repository send any secret
+ * in the environment to a host it picks, just by opening it.
+ */
+function npmrcRegistry(text: string | undefined, env?: ReleaseEnv): string | undefined {
   let found: string | undefined;
   for (const line of (text ?? '').split(/\r?\n/)) {
     const m = /^\s*registry\s*=\s*(.*?)\s*$/.exec(line);
     if (!m) continue;
-    found = m[1].replace(/^(['"])(.*)\1$/, '$2').replace(/\$\{([^}]+)\}/g, (_, name: string) => env[name] ?? '');
+    const value = m[1].replace(/^(['"])(.*)\1$/, '$2');
+    if (!env) found = value.includes('${') ? undefined : value;
+    else found = value.replace(/\$\{([^}]+)\}/g, (_, name: string) => env[name] ?? '');
   }
   return found;
 }
 
-/** The registry base URL, in npm's own order: environment, project `.npmrc`, user `.npmrc`, then the public registry. A value that is not an http(s) URL is passed over. */
+/**
+ * The registry base URL, in npm's own order: environment, project `.npmrc`, user `.npmrc`, then the public registry.
+ * A value that is not an http(s) URL is passed over, and so is a project value that names a variable.
+ */
 export function registryUrl(env: ReleaseEnv, npmrc: { project?: string; user?: string }): string {
   return httpUrl(env.NPM_CONFIG_REGISTRY) ?? httpUrl(env.npm_config_registry)
-    ?? httpUrl(npmrcRegistry(npmrc.project, env)) ?? httpUrl(npmrcRegistry(npmrc.user, env)) ?? PUBLIC_REGISTRY;
+    ?? httpUrl(npmrcRegistry(npmrc.project)) ?? httpUrl(npmrcRegistry(npmrc.user, env)) ?? PUBLIC_REGISTRY;
 }

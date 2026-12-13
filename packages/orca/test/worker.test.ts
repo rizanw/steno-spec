@@ -170,7 +170,7 @@ describe('the skills of the focused worktree', () => {
     const live = liveHandlers(orca, fakePool().pool, skillsCli([], { code: 1, json: refusal }).run, async () => UNCHECKED_STENO);
     await settle();
     expect(await dispatch(live.handlers, { type: 'steno.act', key: '', action: 'refreshSkills' }))
-      .toEqual({ nothing: 'These steno skills were edited since steno installed them: steno-run. Run `steno update --force` to overwrite them.' });
+      .toEqual({ nothing: 'These steno skills were edited since steno installed them: .agents/skills/steno-run. Run `steno update --force` to overwrite them.' });
     live.dispose();
   });
 

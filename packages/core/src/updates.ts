@@ -3,33 +3,65 @@ import { join } from 'node:path';
 import { agentByKey } from './agents.js';
 import { readConfig } from './config.js';
 import type { UpdateFinding } from './contract.js';
+import { RELEASED_SKILLS } from './released-skills.js';
 import { fingerprint, readStamp, STENO_SKILL_PREFIX, type SkillsStamp } from './skills.js';
 
 /**
  * Everything the update notices depend on, already read from disk, so `updateFindings` stays pure.
  * `shipped` and `installed` map a skill folder name to its fingerprint; `agentFolders` lists the copied
- * agent folders with the skills that differ from the main folder's; `missing` lists agent folders not there.
+ * agent folders with the skills that differ from the main folder's; `missing` lists agent folders not there;
+ * `unknownAgents` lists the config's agent keys this steno has no entry for, which nothing installs.
  */
 export interface UpdateInputs {
   version: string; latest?: string; stamp?: SkillsStamp; shipped: Record<string, string>;
-  installed: Record<string, string | undefined>; agentFolders: { folder: string; differs: string[] }[]; missing: string[];
+  installed: Record<string, string | undefined>; agentFolders: AgentFolder[]; missing: string[]; unknownAgents: string[];
 }
+/** A copied agent folder: the skills that differ from the main folder's, and the folder's own fingerprint of each of them. */
+export interface AgentFolder { folder: string; differs: string[]; prints: Record<string, string | undefined> }
 
 const NPM_INSTALL = 'npm install -g steno-spec';
 const STENO_UPDATE = 'steno update';
 
-/** Only plain `major.minor.patch` counts; a prerelease or a corrupt value is undefined, so it never claims to be newer. */
-function parse(v: string | undefined): number[] | undefined {
-  const m = v === undefined ? null : /^(\d+)\.(\d+)\.(\d+)$/.exec(v);
-  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : undefined;
+const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?$/;
+function parse(v: string | undefined): { core: number[]; pre: string[] } | undefined {
+  const m = v === undefined ? null : SEMVER.exec(v);
+  return m ? { core: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ? m[4].split('.') : [] } : undefined;
 }
 
-/** Negative when `a` is older than `b`, undefined when either does not parse. */
+/** Whether `v` is a version `compareVersions` can order. */
+export const isVersion = (v: string | undefined): boolean => parse(v) !== undefined;
+
+/**
+ * Negative when `a` is older than `b`, undefined when either does not parse. Prereleases order as semver says:
+ * `0.5.0-rc.1` is newer than `0.4.0` and older than `0.5.0`, so a release candidate's skills are not taken for old ones.
+ */
 export function compareVersions(a: string | undefined, b: string | undefined): number | undefined {
   const x = parse(a), y = parse(b);
   if (!x || !y) return undefined;
-  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
-  return 0;
+  for (let i = 0; i < 3; i++) if (x.core[i] !== y.core[i]) return x.core[i] - y.core[i];
+  if (!x.pre.length || !y.pre.length) return y.pre.length - x.pre.length;
+  for (let i = 0; i < Math.min(x.pre.length, y.pre.length); i++) {
+    const [p, q] = [x.pre[i], y.pre[i]];
+    if (p === q) continue;
+    const [pn, qn] = [/^\d+$/.test(p), /^\d+$/.test(q)];
+    if (pn && qn) return Number(p) - Number(q);
+    if (pn !== qn) return pn ? -1 : 1;
+    return p < q ? -1 : 1;
+  }
+  return x.pre.length - y.pre.length;
+}
+
+/**
+ * The skills in `prints` (name → fingerprint) that steno did not install as they are now, so overwriting them would
+ * lose the user's work. A copy of this steno's, the stamped or any released version is steno's own. With a stamp, a
+ * skill it does not record was not put there by the steno that stamped, so it is not counted as an edit either.
+ */
+export function editedSkills(i: UpdateInputs, prints: Record<string, string | undefined>): string[] {
+  return Object.keys(i.shipped).sort().filter(n => {
+    const f = prints[n];
+    if (f === undefined || f === i.shipped[n] || RELEASED_SKILLS[n]?.includes(f)) return false;
+    return i.stamp ? i.stamp.skills[n] !== undefined && f !== i.stamp.skills[n] : true;
+  });
 }
 
 /**
@@ -53,17 +85,24 @@ export function updateFindings(i: UpdateInputs): UpdateFinding[] {
       out.push({ kind: 'skills-outdated', message: `steno skills are out of date (${skills.join(', ')}): ${STENO_UPDATE}`, command: STENO_UPDATE, skills });
   }
 
-  // A plain update refuses while any skill in the main folder is edited, even one this folder matches,
-  // so naming it here would send the user straight into that refusal.
-  const edited = Object.keys(i.shipped).sort().filter(n => !!stamp && stamp.skills[n] !== undefined && i.installed[n] !== undefined && i.installed[n] !== stamp.skills[n]);
-  for (const { folder, differs } of i.agentFolders) {
+  // With a stamp, a plain update refuses while any skill it would overwrite is edited, here or in the main folder,
+  // so pointing at plain `steno update` would send the user straight into that refusal. Without one it keeps them aside.
+  const mainEdited = stamp ? editedSkills(i, i.installed) : [];
+  for (const { folder, differs, prints } of i.agentFolders) {
     if (!differs.length) continue;
     const skills = [...differs].sort();
     const head = `steno skills in ${folder} differ from .agents/skills (${skills.join(', ')})`;
-    out.push(edited.length
-      ? { kind: 'agent-folder-differs', message: `${head}; ${edited.join(', ')} edited in .agents/skills, which ${STENO_UPDATE} --force overwrites`, command: `${STENO_UPDATE} --force`, folder, skills }
+    const own = stamp ? editedSkills(i, prints) : [];
+    const edits = [...(mainEdited.length ? [`${mainEdited.join(', ')} edited in .agents/skills`] : []), ...(own.length ? [`${own.join(', ')} edited in ${folder}`] : [])];
+    out.push(edits.length
+      ? { kind: 'agent-folder-differs', message: `${head}; ${edits.join('; ')}, which ${STENO_UPDATE} --force overwrites`, command: `${STENO_UPDATE} --force`, folder, skills }
       : { kind: 'agent-folder-differs', message: `${head}: ${STENO_UPDATE}`, command: STENO_UPDATE, folder, skills });
   }
+
+  // Likely written by a newer steno that knows more agents, or a typo; either way nothing is installed for them.
+  const unknown = i.unknownAgents;
+  if (unknown.length)
+    out.push({ kind: 'unknown-agent', message: `this steno does not know the agent${unknown.length === 1 ? '' : 's'} ${unknown.join(', ')} in .steno/config.yaml, so ${unknown.length === 1 ? 'it gets' : 'they get'} no skills: ${NPM_INSTALL}, or fix the name`, command: NPM_INSTALL, agents: unknown });
   return out;
 }
 
@@ -90,19 +129,25 @@ export function loadUpdateInputs(root: string, src: string, version: string, lat
   const reviewers = join(src, 'steno-review', 'reviewers');
   const shipsReviewers = existsSync(reviewers) && readdirSync(reviewers).some(f => f.endsWith('.md'));
 
-  const agentFolders: UpdateInputs['agentFolders'] = [];
+  const agentFolders: AgentFolder[] = [];
   const missing: string[] = [];
+  const unknownAgents: string[] = [];
   for (const key of new Set(config.agents)) {
     const a = agentByKey(key);
-    if (!a || a.native) continue;
+    if (!a) { unknownAgents.push(key); continue; }
+    if (a.native) continue;
     const dir = join(root, a.skillsDir);
     // A folder holding only the user's own skills has none of steno's yet, so it needs them installed as much as an absent one.
     if (!isDir(dir) || !readdirSync(dir).some(n => n.startsWith(STENO_SKILL_PREFIX))) missing.push(a.skillsDir);
-    else agentFolders.push({ folder: a.skillsDir, differs: Object.keys(shipped).filter(n => fingerprint(join(dir, n)) !== installed[n]) });
+    else {
+      const prints: Record<string, string | undefined> = {};
+      for (const n of Object.keys(shipped)) { const f = fingerprint(join(dir, n)); if (f !== installed[n]) prints[n] = f; }
+      agentFolders.push({ folder: a.skillsDir, differs: Object.keys(prints), prints });
+    }
     if (a.subagentsDir && shipsReviewers && !isDir(join(root, a.subagentsDir))) missing.push(a.subagentsDir);
   }
   const stamp = readStamp(root);
-  return { version, ...(latest !== undefined ? { latest } : {}), ...(stamp ? { stamp } : {}), shipped, installed, agentFolders, missing };
+  return { version, ...(latest !== undefined ? { latest } : {}), ...(stamp ? { stamp } : {}), shipped, installed, agentFolders, missing, unknownAgents };
 }
 
 function isDir(p: string): boolean { try { return statSync(p).isDirectory(); } catch { return false; } }

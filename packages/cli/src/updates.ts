@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { cacheFile, checkDue, checkOff, loadUpdateInputs, readConfig, readReleaseCache, updateFindings, type UpdateFinding } from '@steno/core';
+import { cacheFile, checkDue, claimCheck, writeReleaseCache, checkOff, loadUpdateInputs, readConfig, readReleaseCache, updateFindings, type UpdateFinding } from '@steno/core';
 import { skillsSource } from './commands/init.js';
 import { startReleaseCheck } from './release-check.js';
 import type { Ctx } from './io.js';
@@ -20,7 +20,9 @@ export function collectUpdates(ctx: Ctx): UpdateFinding[] {
     const file = cacheFile(env, process.platform, homedir());
     const cache = readReleaseCache(file);
     const off = checkOff(env, readConfig(ctx.root).config);
-    if (!off && checkDue(cache, new Date())) startReleaseCheck(ctx.root, file);
+    // Claimed first, so commands that run while the request is out find it done. A cache that cannot be written
+    // could not hold the answer either, so no request is sent at all.
+    if (!off && checkDue(cache, new Date()) && writeReleaseCache(file, claimCheck(cache, new Date()))) startReleaseCheck(ctx.root, file);
     const findings = updateFindings(loadUpdateInputs(ctx.root, skillsSource(), __STENO_VERSION__, off ? undefined : cache.latest));
     return existsSync(join(ctx.root, '.steno')) ? findings : findings.filter(f => f.kind === 'newer-release');
   } catch { return []; }

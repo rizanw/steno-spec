@@ -28,7 +28,7 @@ const opt = <const T extends FieldType>(type: T) => ({ type, optional: true as c
 
 const PHASE = { enum: ['brief', 'requirements', 'design', 'tasks', 'execute', 'done'] } as const;
 const V = req('number'); // protocolVersion on every top-level object
-export const UPDATE_KINDS = ['newer-release', 'skills-outdated', 'cli-older-than-skills', 'agent-folder-differs'] as const;
+export const UPDATE_KINDS = ['newer-release', 'skills-outdated', 'cli-older-than-skills', 'agent-folder-differs', 'unknown-agent'] as const;
 export type UpdateKind = typeof UPDATE_KINDS[number];
 
 export const CONTRACT = {
@@ -88,11 +88,12 @@ export const CONTRACT = {
     },
     UpdateResult: {
       protocolVersion: V, updated: req({ array: 'string' }), upToDate: opt('true'), copiedFallback: opt('true'),
-      updates: req({ array: { ref: 'UpdateFinding' } }),
+      backedUp: opt({ array: 'string' }), updates: req({ array: { ref: 'UpdateFinding' } }),
     },
     UpdateFinding: {
       kind: req({ enum: UPDATE_KINDS }), message: req('string'), command: req('string'),
       current: opt('string'), latest: opt('string'), skills: opt({ array: 'string' }), folder: opt('string'),
+      agents: opt({ array: 'string' }),
     },
   },
 } as const;

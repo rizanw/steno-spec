@@ -18,8 +18,8 @@ export interface Installed { root: string; skills: string[]; agents: Record<stri
 export interface CliAgent { key: string; label: string }
 /** What `steno update --check --json` reports: what is out of date in the project, nothing written. */
 export interface SkillsCheck { updates: UpdateFinding[] }
-/** What `steno update --json` reports: the skills it rewrote, or `upToDate` when nothing needed it. */
-export interface Refreshed { updated: string[]; upToDate?: true }
+/** What `steno update --json` reports: the skills it rewrote, or `upToDate` when nothing needed it, and where edited copies were kept. */
+export interface Refreshed { updated: string[]; upToDate?: true; backedUp?: string[] }
 
 const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string');
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -81,6 +81,7 @@ function finding(value: unknown): UpdateFinding | undefined {
   if (!UPDATE_KINDS.includes(value.kind as UpdateFinding['kind'])) return undefined;
   if (value.skills !== undefined && !isStrings(value.skills)) return undefined;
   if (value.folder !== undefined && typeof value.folder !== 'string') return undefined;
+  if (value.agents !== undefined && !isStrings(value.agents)) return undefined;
   return value as unknown as UpdateFinding;
 }
 
@@ -92,7 +93,7 @@ function skillsCheck(value: unknown): SkillsCheck | undefined {
 
 function refreshed(value: unknown): Refreshed | undefined {
   if (!isRecord(value) || !isStrings(value.updated)) return undefined;
-  return { updated: value.updated, ...(value.upToDate === true ? { upToDate: true as const } : {}) };
+  return { updated: value.updated, ...(value.upToDate === true ? { upToDate: true as const } : {}), ...(isStrings(value.backedUp) ? { backedUp: value.backedUp } : {}) };
 }
 
 /** Create a spec in `root`. The CLI checks the name; a refusal comes back unchanged and nothing was written. */

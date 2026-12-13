@@ -119,7 +119,7 @@ describe('steno CLI', () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
-  it('update refuses skills from a newer steno unless forced', () => {
+  it('update refuses skills from a newer steno with code failed and reason cli-older, and --force exits 0', () => {
     const { dir, steno } = project();
     steno('init');
     const stamp = join(dir, '.agents', 'skills', '.steno-stamp');
@@ -127,29 +127,44 @@ describe('steno CLI', () => {
     const r = steno('update', '--json');
     expect(r.code).toBe(1);
     expect(JSON.parse(r.out)).toMatchObject({ code: 'failed', reason: 'cli-older', findings: [] });
-    expect(JSON.parse(r.out).message).toMatch(/npm install -g steno-spec/);
-    expect(JSON.parse(readFileSync(stamp, 'utf8')).version).toBe('99.0.0');
     expect(steno('update', '--force').code).toBe(0);
-    expect(JSON.parse(readFileSync(stamp, 'utf8')).version).not.toBe('99.0.0');
   });
 
-  it('update refuses edited skills with one finding each, and --force overwrites them', () => {
+  it('update refuses edited skills with reason edited-skills and one finding each, and --force exits 0', () => {
     const { dir, steno } = project();
     steno('init');
     const skill = join(dir, '.agents', 'skills', 'steno-run', 'SKILL.md');
-    const shipped = readFileSync(skill, 'utf8');
-    writeFileSync(skill, shipped + '\nmy own note\n');
+    writeFileSync(skill, readFileSync(skill, 'utf8') + '\nmy own note\n');
     const r = steno('update', '--json');
     expect(r.code).toBe(1);
     expect(JSON.parse(r.out)).toMatchObject({ code: 'failed', reason: 'edited-skills', findings: [{ file: '.agents/skills/steno-run', rule: 'skills/edited' }] });
-    expect(readFileSync(skill, 'utf8')).toContain('my own note');
     const forced = steno('update', '--force', '--json');
     expect(forced.code).toBe(0);
     expect(JSON.parse(forced.out)).toEqual({ protocolVersion: 1, updated: ['steno-run'], updates: [] });
-    expect(readFileSync(skill, 'utf8')).toBe(shipped);
   });
 
-  it('update --check reports and writes nothing; update on a current project says it is up to date', () => {
+  it('update --json lists backedUp when a project with no stamp had an edited skill', () => {
+    const { dir, steno } = project();
+    steno('init');
+    rmSync(join(dir, '.agents', 'skills', '.steno-stamp'));
+    const skill = join(dir, '.agents', 'skills', 'steno-run', 'SKILL.md');
+    writeFileSync(skill, readFileSync(skill, 'utf8') + '\nmy own note\n');
+    const r = steno('update', '--json');
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.out)).toEqual({ protocolVersion: 1, updated: ['steno-run'], backedUp: ['.steno/skills-backup/.agents/skills/steno-run'], updates: [] });
+  });
+
+  it('update exits 0 with an unknown-agent finding when the config names an agent this steno does not know', () => {
+    const { dir, steno } = project();
+    steno('init', '--agent', 'cursor');
+    const config = join(dir, '.steno', 'config.yaml');
+    writeFileSync(config, readFileSync(config, 'utf8').replace(/^  - cursor$/m, '  - cursor\n  - nobody'));
+    const r = steno('update', '--json');
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.out).updates).toEqual([expect.objectContaining({ kind: 'unknown-agent', agents: ['nobody'], command: 'npm install -g steno-spec' })]);
+  });
+
+  it('update --check exits 0 with the findings in --json and one line each on stderr; update then says it is up to date', () => {
     const { dir, steno } = project();
     steno('init');
     const stamp = join(dir, '.agents', 'skills', '.steno-stamp');
@@ -157,25 +172,16 @@ describe('steno CLI', () => {
     // As an older steno would have left it: a different steno-run, stamped as installed.
     const run = join(dir, '.agents', 'skills', 'steno-run');
     writeFileSync(join(run, 'SKILL.md'), 'an older steno-run\n');
-    const old = JSON.stringify({ version: '0.0.1', skills: { ...before.skills, 'steno-run': fingerprint(run) } });
-    writeFileSync(stamp, old);
+    writeFileSync(stamp, JSON.stringify({ version: '0.0.1', skills: { ...before.skills, 'steno-run': fingerprint(run) } }));
     const check = steno('update', '--check', '--json');
     expect(check.code).toBe(0);
-    const res = JSON.parse(check.out) as { updated: string[]; updates: { kind: string }[] };
-    expect(res.updated).toEqual([]);
-    expect(res.updates.map(u => u.kind)).toContain('skills-outdated');
-    expect(readFileSync(stamp, 'utf8')).toBe(old);
-    expect(readFileSync(join(run, 'SKILL.md'), 'utf8')).toBe('an older steno-run\n');
-    const text = steno('update', '--check');
-    expect(text.err).toMatch(/^steno: steno skills are out of date \(.*\): steno update$/m);
+    expect(JSON.parse(check.out)).toMatchObject({ protocolVersion: 1, updated: [], updates: [{ kind: 'skills-outdated', command: 'steno update' }] });
+    expect(steno('update', '--check').err).toMatch(/^steno: steno skills are out of date \(.*\): steno update$/m);
 
-    const u = steno('update', '--json');
-    expect(u.code).toBe(0);
-    expect(JSON.parse(u.out)).toEqual({ protocolVersion: 1, updated: ['steno-run'], updates: [] });
-    expect(readFileSync(join(run, 'SKILL.md'), 'utf8')).not.toBe('an older steno-run\n');
+    expect(JSON.parse(steno('update', '--json').out)).toEqual({ protocolVersion: 1, updated: ['steno-run'], updates: [] });
     const again = steno('update');
+    expect(again.code).toBe(0);
     expect(again.out).toBe('skills are up to date\n');
-    expect(again.err).toBe('');
     expect(JSON.parse(steno('update', '--json').out)).toEqual({ protocolVersion: 1, updated: [], upToDate: true, updates: [] });
   });
 

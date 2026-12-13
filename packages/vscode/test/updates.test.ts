@@ -115,7 +115,7 @@ describe("each folder's skills", () => {
     await p.start(folder('/work/app'));
     p.setTree(p.all()[0], SET_UP);
     await settle(); await settle();
-    expect(recorded.warning.at(-1)).toBe('These steno skills were edited since steno installed them: steno-run. Run `steno update --force` to overwrite them.');
+    expect(recorded.warning.at(-1)).toBe('These steno skills were edited since steno installed them: .agents/skills/steno-run. Run `steno update --force` to overwrite them.');
   });
 
   it('refreshes nothing in Restricted Mode', async () => {

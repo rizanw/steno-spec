@@ -595,6 +595,6 @@
     "fast-check": "^4.11.0",
     "ovsx": "^1.4.0",
     "steno-spec": "workspace:*",
-    "vscode-languageclient": "^11.0.0"
+    "vscode-languageclient": "^12.0.0"
   }
 }

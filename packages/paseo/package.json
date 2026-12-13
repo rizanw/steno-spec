@@ -40,7 +40,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@getpaseo/plugin": "0.18.1",
+    "@getpaseo/plugin": "0.19.2",
     "@steno/core": "workspace:*",
     "@steno/host": "workspace:*",
     "@types/react": "~19.2.0",

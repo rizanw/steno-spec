@@ -247,11 +247,11 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
       lucide:
-        specifier: ^1.83.0
-        version: 1.83.0
+        specifier: ^1.88.0
+        version: 1.88.0
       preact:
-        specifier: ^11.2.0
-        version: 11.2.0
+        specifier: ^11.3.0
+        version: 11.3.0
       steno-spec:
         specifier: workspace:*
         version: link:../cli
@@ -259,8 +259,8 @@ importers:
   packages/paseo:
     devDependencies:
       '@getpaseo/plugin':
-        specifier: 0.18.1
-        version: 0.18.1(@getpaseo/client@0.18.1)(@getpaseo/protocol@0.18.1)(react-native@0.81.5(@babel/core@7.29.13(supports-color@8.1.1))(@types/react@19.2.18)(react@19.1.0)(supports-color@8.1.1))(react@19.1.0)(typescript@5.9.3)(zod@4.6.7)
+        specifier: 0.19.2
+        version: 0.19.2(@getpaseo/client@0.19.2)(@getpaseo/protocol@0.19.2)(react-native@0.81.5(@babel/core@7.29.13(supports-color@8.1.1))(@types/react@19.2.18)(react@19.1.0)(supports-color@8.1.1))(react@19.1.0)(typescript@5.9.3)(zod@4.6.7)
       '@steno/core':
         specifier: workspace:*
         version: link:../core
@@ -1008,14 +1008,14 @@ packages:
   '@expressive-code/plugin-text-markers@0.44.4':
     resolution: {integrity: sha512-cfjqsNh4oYikxFeylXKhZ0BxvrwIIztu+g5JFFObYMO3YTmHwv66DrHCh91wTgTGz0q4+Tj/iTIYkngqCpX0Cg==}
 
-  '@getpaseo/client@0.18.1':
-    resolution: {integrity: sha512-MgXlghnD1tQMBaFcEcFOzjZkVSLrlM+ReJqy/lIbxFya68WCBBcsGLf1nRfhDetzXb7tyS1jablpRZgzlfgJ5w==}
+  '@getpaseo/client@0.19.2':
+    resolution: {integrity: sha512-m4VNRroZMEbwSunlWSqRkEVkun6ugY4lv6FLHdVtmDCOZ+FLoTn2gLx2eMiHS8+c4tUzmsfLtdbi9Kc2kYUCfA==}
 
-  '@getpaseo/plugin@0.18.1':
-    resolution: {integrity: sha512-jxYTd0YfWVhnHV0xD9/WJZDgtkXyH8gx16R7Sem7/Mv1K1ERk5Aip29phrPq3R14xmCxd6Dyw6c7oDsaJaeG2g==}
+  '@getpaseo/plugin@0.19.2':
+    resolution: {integrity: sha512-AAt8amffluO+gKoP23FpMVFYk9UD+Dyhdo3qCA3Dx++nxSaHTJH6uXYI31n+eH6sWPJe5m68qiADfCmWR5HiXw==}
     peerDependencies:
-      '@getpaseo/client': 0.18.1
-      '@getpaseo/protocol': 0.18.1
+      '@getpaseo/client': 0.19.2
+      '@getpaseo/protocol': 0.19.2
       react: '>=19.1.0 <20'
       react-native: '>=0.81.5'
       zod: ^4.4.3
@@ -1023,11 +1023,11 @@ packages:
       react-native:
         optional: true
 
-  '@getpaseo/protocol@0.18.1':
-    resolution: {integrity: sha512-Zd88pwBOKMVOqXvU3r4NZfbT9+sgFdzEjilRN4YUoMxryqsOq6JH1NT077Cp0sVJisHEMGXcx20IuF2BAj5l4g==}
+  '@getpaseo/protocol@0.19.2':
+    resolution: {integrity: sha512-5lOJA+6f333jCnvQQElDV8/q7RGB7QTqI0J9fl7N5i5T2kWNYxqClnouPJFYLYBHpxlq1hc68G+wh7MD4aMwOA==}
 
-  '@getpaseo/relay@0.18.1':
-    resolution: {integrity: sha512-HBdreID1+e+UXfGH6QZR/RO4pZIbU38ssTTrxk9URYXR2db65ycI5w7qdVJnX3qRkhzFW/IpUKZ0N0cJZkmPdA==}
+  '@getpaseo/relay@0.19.2':
+    resolution: {integrity: sha512-DcLj7eB1yc7R4RAEQzo1MEgMGA7O4Gu3uNBhCyrgv0vQQ2yN3+Z7igk64nWyB9gpl0rCGMmBpAM1Txdd4teedA==}
 
   '@iconify/types@2.0.0':
     resolution: {integrity: sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg==}
@@ -3758,8 +3758,8 @@ packages:
     resolution: {integrity: sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA==}
     engines: {node: '>=10'}
 
-  lucide@1.83.0:
-    resolution: {integrity: sha512-KdqRJfmHDHSAOYyVEVWuZCsGmPaNeQzEJ1blq78YAUuXETw5IT47fCosgEFLKtlyexODoJZDWASv+LG5MoV/ZA==}
+  lucide@1.88.0:
+    resolution: {integrity: sha512-Dxp2j4fuvfYSrjOtQj+xMAN45fhSGbiajM3xrwXy9rO5D09W+e1/8IMgIBNSZnHuS/7RcTWGgeeL4SyfuLCfeA==}
 
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
@@ -4293,8 +4293,8 @@ packages:
     resolution: {integrity: sha512-C+y9x90UElAddDZmV4qOx9W53B61PO7cIqWz2dQsWlwswuq4mr8NEwytdGKboYbQlGZ3awrkTeNvcZiZNHnQ8A==}
     engines: {node: '>=20'}
 
-  preact@11.2.0:
-    resolution: {integrity: sha512-/HfHI/7N84e6GrWBJ3J280z3mLaRJiDcSvj/A+y/4AbLnND/1UlGHe1sR6oYuTGwId0nP7dqDU9OnLxMPZ7xBg==}
+  preact@11.3.0:
+    resolution: {integrity: sha512-wVrk8JgYg6prRFvdGssPI+ZDFNKc5sAlihtovQ/9ZiLYgqctQMGCzlXuPUeYuAO7WwjTPLhvsrD+xMrHZqdKfg==}
     peerDependencies:
       preact-render-to-string: '>=6.7.0'
     peerDependenciesMeta:
@@ -5943,21 +5943,21 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.4
 
-  '@getpaseo/client@0.18.1':
+  '@getpaseo/client@0.19.2':
     dependencies:
-      '@getpaseo/protocol': 0.18.1
-      '@getpaseo/relay': 0.18.1
+      '@getpaseo/protocol': 0.19.2
+      '@getpaseo/relay': 0.19.2
       ws: 8.23.0
       zod: 4.6.7
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@getpaseo/plugin@0.18.1(@getpaseo/client@0.18.1)(@getpaseo/protocol@0.18.1)(react-native@0.81.5(@babel/core@7.29.13(supports-color@8.1.1))(@types/react@19.2.18)(react@19.1.0)(supports-color@8.1.1))(react@19.1.0)(typescript@5.9.3)(zod@4.6.7)':
+  '@getpaseo/plugin@0.19.2(@getpaseo/client@0.19.2)(@getpaseo/protocol@0.19.2)(react-native@0.81.5(@babel/core@7.29.13(supports-color@8.1.1))(@types/react@19.2.18)(react@19.1.0)(supports-color@8.1.1))(react@19.1.0)(typescript@5.9.3)(zod@4.6.7)':
     dependencies:
       '@agentclientprotocol/sdk': 1.9.0(zod@4.6.7)
-      '@getpaseo/client': 0.18.1
-      '@getpaseo/protocol': 0.18.1
+      '@getpaseo/client': 0.19.2
+      '@getpaseo/protocol': 0.19.2
       i18next: 26.7.2(typescript@5.9.3)
       react: 19.1.0
       use-sync-external-store: 1.7.0(react@19.1.0)
@@ -5967,12 +5967,12 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@getpaseo/protocol@0.18.1':
+  '@getpaseo/protocol@0.19.2':
     dependencies:
       semver: 7.8.6
       zod: 4.6.7
 
-  '@getpaseo/relay@0.18.1':
+  '@getpaseo/relay@0.19.2':
     dependencies:
       '@noble/ciphers': 2.4.0
       '@noble/curves': 2.4.0
@@ -8755,7 +8755,7 @@ snapshots:
     dependencies:
       yallist: 4.0.0
 
-  lucide@1.83.0: {}
+  lucide@1.88.0: {}
 
   magic-string@1.4.5:
     dependencies:
@@ -9703,7 +9703,7 @@ snapshots:
 
   powershell-utils@0.2.1: {}
 
-  preact@11.2.0: {}
+  preact@11.3.0: {}
 
   pretty-format@29.7.0:
     dependencies:

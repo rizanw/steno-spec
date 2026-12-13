@@ -32,8 +32,11 @@ steerCmds(program);
 lspCmd(program);
 updateCmd(program);
 // Started in the background by status, next and update; not a command for people, so hidden from --help.
+// It exits as soon as the cache is written: when the registry's address never answers, the aborted request leaves
+// its connection attempt open until the system gives up, which kept the process alive about twice the time limit.
+// It prints nothing, so there is no output left to flush.
 program.command('release-check <registry> <cacheFile>', { hidden: true })
-  .action(async (registry: string, file: string) => { await runReleaseCheck(registry, file).catch(() => {}); });
+  .action(async (registry: string, file: string) => { await runReleaseCheck(registry, file).catch(() => {}); process.exit(0); });
 
 /** Exit codes: 0 success, 2 for lint errors and a blocked approval, 1 for any other failure. */
 // process.exitCode, not process.exit: a pipe to stdout may still be flushing.

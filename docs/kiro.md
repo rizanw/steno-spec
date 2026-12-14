@@ -1,8 +1,6 @@
 # Coming from Kiro
 
-steno reads Kiro's spec files as they are: `# Requirements Document`, Introduction, Glossary,
-`### Requirement 1:`, `#### Acceptance Criteria`, EARS criteria, and `_Requirements: 1.1_` footers
-in tasks. Steering files use Kiro's frontmatter (`inclusion`, `fileMatchPattern`).
+steno reads Kiro's spec files as they are: `# Requirements Document`, Introduction, Glossary, `### Requirement 1:`, `#### Acceptance Criteria`, EARS criteria, and `_Requirements: 1.1_` footers in tasks. Steering files use Kiro's frontmatter (`inclusion`, `fileMatchPattern`).
 
 Two ways in:
 

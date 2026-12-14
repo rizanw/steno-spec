@@ -13,6 +13,8 @@ export interface SiteFacts {
   sidebar: SidebarPage[]; install: string; init: string; packageName: string; repo: string;
   /** The agents the landing page names, and how many more of the docs table it counts instead of naming. */
   agents: string[]; moreAgents: number; stages: string[]; faqQuestions: string[];
+  /** The IndexNow key file's site path and the key it must hold; the publish workflow sends this key. */
+  indexNow: { path: string; key: string };
 }
 
 interface Built {
@@ -211,6 +213,11 @@ function checkContent(distDir: string, byUrl: Map<string, Built>, indexed: Built
     const listed = new Set(locs(index).flatMap(map => { const xml = read(distDir, pathOf(map).slice(1)); return xml === undefined ? [] : locs(xml).map(pathOf); }));
     for (const page of indexed) if (!listed.has(page.url)) fail('/sitemap-index.xml', `does not list ${page.url}`);
   }
+
+  // A submission whose key the site does not serve is refused, so the pages would not be crawled any sooner.
+  const keyFile = read(distDir, expect.indexNow.path.slice(1));
+  if (keyFile === undefined) fail(expect.indexNow.path, 'missing; IndexNow refuses a key the site does not serve');
+  else if (keyFile.trim() !== expect.indexNow.key) fail(expect.indexNow.path, 'does not hold the IndexNow key');
 
   const short = read(distDir, 'llms.txt');
   if (short === undefined) fail('/llms.txt', 'missing');

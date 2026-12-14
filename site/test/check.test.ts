@@ -12,6 +12,7 @@ const facts: SiteFacts = {
   ],
   install: 'npm install -g steno-spec', init: 'steno init', packageName: 'steno-spec', repo: 'https://github.com/o/r',
   agents: ['Claude Code', 'Cursor'], moreAgents: 0, stages: ['Requirements', 'Design', 'Tasks', 'Execute'], faqQuestions: ["Why isn't it a plugin?"],
+  indexNow: { path: '/0123abcd.txt', key: '0123abcd' },
 };
 
 const nav = '<a href="/getting-started/">Getting started</a><a href="/cli/#top">CLI reference</a>';
@@ -42,6 +43,7 @@ function good(): Record<string, string> {
     'sitemap-index.xml': `<sitemapindex><sitemap><loc>${SITE}/sitemap-0.xml</loc></sitemap></sitemapindex>`,
     'sitemap-0.xml': `<urlset>${['/', '/cli/', '/getting-started/'].map(u => `<url><loc>${SITE}${u}</loc></url>`).join('')}</urlset>`,
     'llms.txt': `# steno\n\n## Docs\n\n- [Getting started](${SITE}/getting-started/): Walk.\n- [CLI reference](${SITE}/cli/): Every.\n`,
+    '0123abcd.txt': '0123abcd',
     'llms-full.txt': "# Getting started\n\ntext\n\n# CLI reference\n\ntext\n\n# Questions\n\n## Why isn't it a plugin?\n\nBecause.\n",
   };
 }
@@ -168,6 +170,13 @@ describe('checkSite', () => {
 
   it('names a page whose structured data is not valid JSON', () => {
     expect(check(edit('cli/index.html', '"@graph":', '"@graph"'))).toContainEqual({ target: '/cli/', cause: 'has structured data that is not valid JSON' });
+  });
+
+  it('names an IndexNow key file that is missing or holds another key', () => {
+    const missing = good();
+    delete (missing as Record<string, string | undefined>)['0123abcd.txt'];
+    expect(check(missing)).toEqual([{ target: '/0123abcd.txt', cause: expect.stringContaining('missing') }]);
+    expect(check(edit('0123abcd.txt', '0123abcd', 'ffff'))).toEqual([{ target: '/0123abcd.txt', cause: 'does not hold the IndexNow key' }]);
   });
 
   it('names an AI summary file that leaves out a page or a question', () => {

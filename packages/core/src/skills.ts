@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { agentByKey, linkOrCopy, reviewerAgent, REVIEWER_AGENT_PREFIX, type AgentTarget } from './agents.js';
 import type { Diagnostic } from './contract.js';
@@ -87,7 +87,7 @@ export function installSkills(root: string, src: string, agents: string[], mode:
   const known = agents.filter(k => agentByKey(k) !== undefined);
   for (const k of known) {
     const a = agentByKey(k)!;
-    if (a.native) { linked[k] = canonical; continue; }
+    if (readsMainFolder(root, a)) { linked[k] = canonical; continue; }
     const dir = join(root, a.skillsDir);
     mkdirSync(dir, { recursive: true });
     // Once symlinks are refused (Windows without Developer Mode), every later skill and agent is copied too.
@@ -126,10 +126,10 @@ export function installSkills(root: string, src: string, agents: string[], mode:
 /**
  * How an agent's skills are installed now, so a refresh keeps it that way. The agent's skills folder is always
  * a real folder that may hold the user's own skills, so only steno's entries in it count: all real folders → copy,
- * otherwise (some linked, or none there yet) → link. A native agent reads the main folder and is always 'link'.
+ * otherwise (some linked, or none there yet) → link. An agent that reads the main folder (`readsMainFolder`) is always 'link'.
  */
 export function currentMode(root: string, agent: AgentTarget): InstallMode {
-  if (agent.native) return 'link';
+  if (readsMainFolder(root, agent)) return 'link';
   const dir = join(root, agent.skillsDir);
   let names: string[];
   try { names = readdirSync(dir).filter(n => n.startsWith(STENO_SKILL_PREFIX)); } catch { return 'link'; }
@@ -183,6 +183,16 @@ export function backupSkills(root: string, paths: string[]): string[] {
     cpSync(join(root, ...p.split('/')), dst, { recursive: true, dereference: true });
     return `${SKILLS_BACKUP}/${p}`;
   });
+}
+
+/**
+ * Whether the agent loads `.agents/skills/` itself: a native agent, or one whose skills folder the user made a link to
+ * it (`.claude/skills -> ../.agents/skills`). In the second case each skill in the agent folder is the main copy, so
+ * replacing it there would delete the main copy before it could be linked or copied from.
+ */
+export function readsMainFolder(root: string, agent: AgentTarget): boolean {
+  if (agent.native) return true;
+  try { return realpathSync(join(root, agent.skillsDir)) === realpathSync(join(root, '.agents', 'skills')); } catch { return false; }
 }
 
 /** Every skill steno ships is named `steno-*`; anything else in an agent's folder belongs to the user. */

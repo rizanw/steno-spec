@@ -1,5 +1,5 @@
 // Checks a finished build in `site/dist` for what must never go live: links to pages that were not built, pages a
-// search engine cannot describe, an address published earlier that no longer exists, and pages that dropped a fact
+// search engine cannot describe or whose structured data is broken or stale, an address published earlier that no longer exists, and pages that dropped a fact
 // the sources hold. It only reads files; the build runs before it.
 //
 // `scripts/check.mjs` loads this file with Node's own type stripping, so it imports nothing but Node built-ins.
@@ -13,9 +13,15 @@ export interface SiteFacts {
   sidebar: SidebarPage[]; install: string; init: string; packageName: string; repo: string;
   /** The agents the landing page names, and how many more of the docs table it counts instead of naming. */
   agents: string[]; moreAgents: number; stages: string[]; faqQuestions: string[];
+  /** The IndexNow key file's site path and the key it must hold; the publish workflow sends this key. */
+  indexNow: { path: string; key: string };
 }
 
-interface Built { url: string; text: string; hrefs: string[]; ids: Set<string>; title: string; meta: Map<string, string>; canonical: string; redirect?: string }
+interface Built {
+  url: string; text: string; hrefs: string[]; ids: Set<string>; title: string; meta: Map<string, string>; canonical: string; redirect?: string;
+  /** Every structured data item on the page, `@graph` members one by one; a block that is not JSON is listed in `badJsonLd`. */
+  jsonLd: Record<string, unknown>[]; badJsonLd: number;
+}
 
 const SCHEME = /^([a-z][a-z0-9+.-]*:|\/\/)/i;
 const NOT_FOUND = '/404.html';
@@ -40,7 +46,21 @@ function files(dir: string, base = ''): string[] {
 /** The address a built file is served at: `cli/index.html` is `/cli/`, `404.html` stays `/404.html`. */
 const urlOf = (file: string) => '/' + file.replace(/(^|\/)index\.html$/, '$1');
 
+/** The structured data blocks in a page, read before scripts are stripped. */
+function jsonLd(raw: string): { items: Record<string, unknown>[]; bad: number } {
+  const items: Record<string, unknown>[] = [];
+  let bad = 0;
+  for (const m of raw.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const data = JSON.parse(m[1]) as Record<string, unknown>;
+      items.push(...(Array.isArray(data['@graph']) ? data['@graph'] as Record<string, unknown>[] : [data]));
+    } catch { bad++; }
+  }
+  return { items, bad };
+}
+
 function parse(url: string, raw: string): Built {
+  const ld = jsonLd(raw);
   // Script and style bodies can hold markup in strings; it is not part of the page.
   const html = raw.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
   const tags = [...html.matchAll(/<([a-z][a-z0-9-]*)\b[^>]*>/gi)].map(m => ({ name: m[1].toLowerCase(), attrs: attrs(m[0]) }));
@@ -59,7 +79,7 @@ function parse(url: string, raw: string): Built {
   // A page that only sends the visitor on, such as `/docs/`, carries `<meta http-equiv="refresh" content="0;url=…">`.
   const refresh = tags.find(t => t.name === 'meta' && t.attrs.get('http-equiv')?.toLowerCase() === 'refresh')?.attrs.get('content');
   const redirect = refresh === undefined ? undefined : /url\s*=\s*['"]?([^'"\s]+)/i.exec(refresh)?.[1];
-  return { url, text, hrefs, ids, title, meta, canonical: canonical.trim(), redirect };
+  return { url, text, hrefs, ids, title, meta, canonical: canonical.trim(), redirect, jsonLd: ld.items, badJsonLd: ld.bad };
 }
 
 /**
@@ -141,6 +161,7 @@ export function checkSite(distDir: string, launchUrls: string[], expect: SiteFac
       else seen[key].set(v, page.url);
     }
     if (!page.canonical) fail(page.url, 'no canonical link');
+    if (page.badJsonLd) fail(page.url, 'has structured data that is not valid JSON');
   }
 
   for (const address of launchUrls) {
@@ -151,6 +172,7 @@ export function checkSite(distDir: string, launchUrls: string[], expect: SiteFac
   return problems;
 }
 
+const ofType = (page: Built, type: string) => page.jsonLd.filter(i => i['@type'] === type);
 const links = (page: Built, href: string) => page.hrefs.some(h => h === href || h.replace(/#.*$/, '') === href);
 
 /** What the pages must say, taken from the sources: a page that lost a command, an agent or a link fails here. */
@@ -160,6 +182,8 @@ function checkContent(distDir: string, byUrl: Map<string, Built>, indexed: Built
     const page = byUrl.get(doc.url);
     if (!page) { fail(doc.url, `no page built from ${doc.file}`); continue; }
     for (const other of sidebar) if (!links(page, other.url)) fail(doc.url, `no link to ${other.url} in the navigation`);
+    if (!ofType(page, 'TechArticle').some(a => a.headline === doc.title)) fail(doc.url, `no TechArticle structured data headed "${doc.title}"`);
+    if (!ofType(page, 'BreadcrumbList').length) fail(doc.url, 'no BreadcrumbList structured data');
   }
 
   const home = byUrl.get('/');
@@ -169,6 +193,10 @@ function checkContent(distDir: string, byUrl: Map<string, Built>, indexed: Built
     for (const [what, value] of said) if (!home.text.includes(squash(value))) fail('/', `does not show the ${what} "${value}"`);
     const npm = `https://www.npmjs.com/package/${expect.packageName}`;
     for (const href of [...sidebar.map(d => d.url), expect.repo, npm]) if (!links(home, href)) fail('/', `no link to ${href}`);
+    if (!ofType(home, 'SoftwareApplication').some(a => a.name === expect.packageName)) fail('/', `no SoftwareApplication structured data named "${expect.packageName}"`);
+    // Assistants quote these answers, so the questions must be the ones docs/faq.md asks today.
+    const asked = ofType(home, 'FAQPage').flatMap(f => (f.mainEntity as { name?: string }[] | undefined ?? []).map(q => q.name));
+    if (asked.join('\n') !== expect.faqQuestions.join('\n')) fail('/', `FAQPage structured data asks ${JSON.stringify(asked)}, not the questions of docs/faq.md`);
   }
 
   const notFound = byUrl.get(NOT_FOUND);
@@ -185,6 +213,11 @@ function checkContent(distDir: string, byUrl: Map<string, Built>, indexed: Built
     const listed = new Set(locs(index).flatMap(map => { const xml = read(distDir, pathOf(map).slice(1)); return xml === undefined ? [] : locs(xml).map(pathOf); }));
     for (const page of indexed) if (!listed.has(page.url)) fail('/sitemap-index.xml', `does not list ${page.url}`);
   }
+
+  // A submission whose key the site does not serve is refused, so the pages would not be crawled any sooner.
+  const keyFile = read(distDir, expect.indexNow.path.slice(1));
+  if (keyFile === undefined) fail(expect.indexNow.path, 'missing; IndexNow refuses a key the site does not serve');
+  else if (keyFile.trim() !== expect.indexNow.key) fail(expect.indexNow.path, 'does not hold the IndexNow key');
 
   const short = read(distDir, 'llms.txt');
   if (short === undefined) fail('/llms.txt', 'missing');

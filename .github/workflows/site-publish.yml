@@ -38,6 +38,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -79,6 +81,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
@@ -87,3 +90,20 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v5
+      # Tells Bing and the other IndexNow search engines the pages changed, once they are live. The script and the key
+      # come from the published tag, so the key sent is the one the site now serves. A failure here is reported but
+      # does not fail the publish: the site is live either way, and search engines still find it on their own.
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.build.outputs.tag }}
+          sparse-checkout: |
+            site/scripts
+            site/src/lib
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Notify IndexNow
+        continue-on-error: true
+        env:
+          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+        run: node site/scripts/indexnow.mjs "$PAGE_URL"

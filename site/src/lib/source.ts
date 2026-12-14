@@ -61,8 +61,12 @@ export function readSource(md: string, file: string): Source {
   if (!title) throw new Error(`${file}: the first heading is empty`);
   const para = blocks(lines.slice(at + 1)).find(b => !b.code && !NOT_PROSE.test(b.lines[0]) && !BOLD_ONLY.test(b.lines.join(' ').trim()));
   if (!para) throw new Error(`${file}: no prose paragraph after the first heading to take the page description from`);
+  const description = plainText(para.lines.join('\n'));
+  // Search results and AI answers show this as the page's summary, and one that ends by introducing a list or table
+  // reads as cut off there.
+  if (description.endsWith(':')) throw new Error(`${file}: the first paragraph after the title ends with ":"; it is the page description, so end it with a sentence and start the list or table in a paragraph of its own`);
   const body = [...lines.slice(0, at), ...lines.slice(at + 1)].join('\n').replace(/^\n+/, '');
-  return { title, description: plainText(para.lines.join('\n')), body };
+  return { title, description, body };
 }
 
 /**

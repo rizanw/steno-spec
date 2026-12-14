@@ -65,6 +65,11 @@ describe('readSource', () => {
     expect(() => readSource('# Title\n\n## Section\n\n- a list\n\n**Bold label**\n\n```\ncode\n```\n', 'docs/bare.md')).toThrow(/docs\/bare\.md.*paragraph/);
   });
 
+  it('fails naming the file when the description ends by introducing a list', () => {
+    expect(() => readSource('# Title\n\nThere are three kinds:\n\n- a\n- b\n', 'docs/colon.md')).toThrow(/docs\/colon\.md.*":"/);
+    expect(readSource('# Title\n\nThere are three kinds.\n\nThey are:\n\n- a\n', 'doc.md').description).toBe('There are three kinds.');
+  });
+
   it('reads every doc the site builds a page from', () => {
     const dir = join(import.meta.dirname, '..', '..', 'docs');
     for (const f of readdirSync(dir).filter(f => f.endsWith('.md') && !MOVED_DOCS.includes(f))) {

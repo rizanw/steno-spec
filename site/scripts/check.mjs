@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { checkSite } from '../src/lib/check.ts';
 import { FEATURED_AGENTS, featuredAgents, initCommand, installCommand, packageFacts, supportedAgents } from '../src/lib/facts.ts';
 import { readFaq } from '../src/lib/faq.ts';
+import { INDEXNOW_KEY, keyPath } from '../src/lib/indexnow.ts';
 import { SIDEBAR_ORDER, docUrl } from '../src/lib/sidebar.ts';
 import { readSource } from '../src/lib/source.ts';
 
@@ -28,6 +29,7 @@ try {
   const expect = {
     sidebar, install: installCommand(read('docs/installation.md')), init: initCommand(read('docs/setup.md')), packageName: pkg.name, repo: pkg.repo,
     agents: agents.shown, moreAgents: agents.more, stages: STAGES, faqQuestions: readFaq(read('docs/faq.md')).map(f => f.question),
+    indexNow: { path: keyPath(INDEXNOW_KEY), key: INDEXNOW_KEY },
   };
   // One address per line, added at launch and only ever appended to; blank lines and `#` notes are skipped.
   const launch = read('site/launch-urls.txt').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));

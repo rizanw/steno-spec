@@ -1,7 +1,7 @@
 // Product facts the landing page shows, read from the docs and the CLI's package.json at build time, so the page
 // cannot drift from the installation and setup pages or the published package. Each reader throws naming its file.
 
-export interface PackageFacts { name: string; description: string; license: string; repo: string }
+export interface PackageFacts { name: string; version: string; description: string; license: string; repo: string; author: string; keywords: string[] }
 
 const INSTALLATION = 'docs/installation.md';
 const SETUP = 'docs/setup.md';
@@ -62,17 +62,22 @@ export function featuredAgents(all: string[], featured: string[]): { shown: stri
   return { shown: featured, more: all.length - featured.length };
 }
 
-/** Name, description, licence and repository web address from the CLI's package.json. */
+/** Name, version, description, licence, author, keywords and repository web address from the CLI's package.json. */
 export function packageFacts(pkgJson: string): PackageFacts {
   const file = 'packages/cli/package.json';
-  const pkg = JSON.parse(pkgJson) as { name?: string; description?: string; license?: string; repository?: string | { url?: string } };
+  const pkg = JSON.parse(pkgJson) as {
+    name?: string; version?: string; description?: string; license?: string; keywords?: string[];
+    author?: string | { name?: string }; repository?: string | { url?: string };
+  };
   const raw = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url;
-  for (const [key, v] of Object.entries({ name: pkg.name, description: pkg.description, license: pkg.license, repository: raw })) {
+  // npm also accepts `Name <email> (url)` in one string; only the name is shown, so no address is published here.
+  const author = (typeof pkg.author === 'string' ? pkg.author : pkg.author?.name)?.replace(/\s*[<(].*$/, '');
+  for (const [key, v] of Object.entries({ name: pkg.name, version: pkg.version, description: pkg.description, license: pkg.license, author, repository: raw })) {
     if (!v) throw new Error(`${file}: no "${key}"`);
   }
   // npm writes `git+https://…/x.git`; a link on the page wants the web address.
   const repo = raw!.replace(/^git\+/, '').replace(/\.git$/, '').replace(/^github:/, 'https://github.com/');
-  return { name: pkg.name!, description: pkg.description!, license: pkg.license!, repo };
+  return { name: pkg.name!, version: pkg.version!, description: pkg.description!, license: pkg.license!, repo, author: author!, keywords: pkg.keywords ?? [] };
 }
 
 /** The package an install command installs: the last word that is not a flag, without a version. */

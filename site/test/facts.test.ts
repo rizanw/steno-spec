@@ -56,11 +56,16 @@ describe('featuredAgents', () => {
 });
 
 describe('packageFacts', () => {
-  const pkg = { name: 'steno-spec', description: 'Specs.', license: 'MIT', repository: { type: 'git', url: 'git+https://github.com/o/r.git' } };
+  const pkg = { name: 'steno-spec', version: '1.2.3', description: 'Specs.', license: 'MIT', author: 'o', keywords: ['spec'], repository: { type: 'git', url: 'git+https://github.com/o/r.git' } };
 
   it('turns the git repository address into its web address', () => {
-    expect(packageFacts(JSON.stringify(pkg))).toEqual({ name: 'steno-spec', description: 'Specs.', license: 'MIT', repo: 'https://github.com/o/r' });
+    expect(packageFacts(JSON.stringify(pkg))).toEqual({ name: 'steno-spec', version: '1.2.3', description: 'Specs.', license: 'MIT', repo: 'https://github.com/o/r', author: 'o', keywords: ['spec'] });
     expect(packageFacts(JSON.stringify({ ...pkg, repository: 'https://github.com/o/r' })).repo).toBe('https://github.com/o/r');
+  });
+
+  it('takes only the name from an author given with an email address', () => {
+    expect(packageFacts(JSON.stringify({ ...pkg, author: 'O Name <o@example.org> (https://example.org)' })).author).toBe('O Name');
+    expect(packageFacts(JSON.stringify({ ...pkg, author: { name: 'O Name', email: 'o@example.org' } })).author).toBe('O Name');
   });
 
   it('fails naming package.json and the missing field', () => {

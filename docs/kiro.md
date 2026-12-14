@@ -1,8 +1,8 @@
 # Coming from Kiro
 
-steno reads Kiro's spec files as they are: `# Requirements Document`, Introduction, Glossary,
-`### Requirement 1:`, `#### Acceptance Criteria`, EARS criteria, and `_Requirements: 1.1_` footers
-in tasks. Steering files use Kiro's frontmatter (`inclusion`, `fileMatchPattern`). Two ways in:
+steno reads Kiro's spec files as they are: `# Requirements Document`, Introduction, Glossary, `### Requirement 1:`, `#### Acceptance Criteria`, EARS criteria, and `_Requirements: 1.1_` footers in tasks. Steering files use Kiro's frontmatter (`inclusion`, `fileMatchPattern`).
+
+Two ways in:
 
 **Share the folders.** Set these in `.steno/config.yaml` and both tools work on the same specs
 and steering (`steno steer scan` then suggests files into `.kiro/steering/` too):

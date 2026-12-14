@@ -1,5 +1,7 @@
 # Concepts
 
+How steno works: what the CLI does and what the agent does, the phases a spec moves through and the gates between them, and the file format, lint rules, context packets and steering behind them.
+
 ## The split: agent writes, CLI checks
 
 steno has no model inside. Everything deterministic lives in the CLI and costs zero tokens: scaffolding, validation, traceability, task state, and assembling context. Everything that needs judgment lives in the agent, driven by seven short skills:

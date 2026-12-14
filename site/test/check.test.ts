@@ -21,18 +21,21 @@ const head = (title: string, description: string | undefined, url: string) => [
   `<meta property="og:title" content="${title}"/>`, `<meta property="og:url" content="${SITE}${url}"/>`,
   `<meta content="${SITE}/og.png" property="og:image">`, '<link rel="stylesheet" href="/_astro/site.css">',
 ].join('\n');
+const ld = (...items: object[]) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': items })}</script>`;
+const article = (title: string) => ld({ '@type': 'TechArticle', headline: title }, { '@type': 'BreadcrumbList', itemListElement: [] });
+const landingLd = ld({ '@type': 'SoftwareApplication', name: 'steno-spec' }, { '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: "Why isn't it a plugin?" }] });
 const html = (headTags: string, body: string) => `<!doctype html><html><head>${headTags}</head><body>${body}<script>const x = '<a href="/gone/">';</script></body></html>`;
 
 /** A build that passes every check; each test breaks one thing in it. */
 function good(): Record<string, string> {
   return {
-    'index.html': html(head('steno', 'Specs for any agent.', '/'), [
+    'index.html': html(head('steno', 'Specs for any agent.', '/') + landingLd, [
       nav, '<pre><code><span>npm</span> <span>install</span> -g steno-spec</code></pre><code>steno init</code>',
       '<h3>Requirements</h3><h3>Design</h3><h3>Tasks</h3><h3>Execute</h3><li>Claude Code</li><li>Cursor</li>',
       '<a href="https://github.com/o/r">GitHub</a><a href="https://www.npmjs.com/package/steno-spec">npm</a><a href="#faq">FAQ</a><section id="faq"></section>',
     ].join('')),
-    'getting-started/index.html': html(head('Getting started | steno', 'Walk one feature through.', '/getting-started/'), nav + '<a href="../cli/">next</a>'),
-    'cli/index.html': html(head('CLI reference | steno', 'Every command.', '/cli/'), nav + '<a href="/llms.txt">llms</a>'),
+    'getting-started/index.html': html(head('Getting started | steno', 'Walk one feature through.', '/getting-started/') + article('Getting started'), nav + '<a href="../cli/">next</a>'),
+    'cli/index.html': html(head('CLI reference | steno', 'Every command.', '/cli/') + article('CLI reference'), nav + '<a href="/llms.txt">llms</a>'),
     '404.html': html(head('Page not found', undefined, '/404/'), '<a href="/">home</a>' + nav),
     '_astro/site.css': 'body{}',
     'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap-index.xml\n`,
@@ -151,6 +154,20 @@ describe('checkSite', () => {
   it('names a sitemap that leaves a page out, and robots.txt that does not name it', () => {
     expect(check(edit('sitemap-0.xml', `<url><loc>${SITE}/cli/</loc></url>`, ''))).toEqual([{ target: '/sitemap-index.xml', cause: 'does not list /cli/' }]);
     expect(check(edit('robots.txt', /Sitemap:.*/, ''))).toEqual([{ target: '/robots.txt', cause: expect.stringContaining('sitemap') }]);
+  });
+
+  it('names a doc page whose structured data is missing or titled differently', () => {
+    expect(check(edit('cli/index.html', '"headline":"CLI reference"', '"headline":"CLI"'))).toEqual([{ target: '/cli/', cause: 'no TechArticle structured data headed "CLI reference"' }]);
+    expect(check(edit('cli/index.html', '"BreadcrumbList"', '"ItemList"'))).toEqual([{ target: '/cli/', cause: 'no BreadcrumbList structured data' }]);
+  });
+
+  it('names landing page structured data that lost the package or asks other questions than the FAQ', () => {
+    expect(check(good(), [], { ...facts, packageName: 'other' })).toContainEqual({ target: '/', cause: 'no SoftwareApplication structured data named "other"' });
+    expect(check(good(), [], { ...facts, faqQuestions: [...facts.faqQuestions, 'Why not?'] })).toContainEqual({ target: '/', cause: expect.stringContaining('docs/faq.md') });
+  });
+
+  it('names a page whose structured data is not valid JSON', () => {
+    expect(check(edit('cli/index.html', '"@graph":', '"@graph"'))).toContainEqual({ target: '/cli/', cause: 'has structured data that is not valid JSON' });
   });
 
   it('names an AI summary file that leaves out a page or a question', () => {

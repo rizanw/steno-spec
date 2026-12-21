@@ -12,10 +12,10 @@
     "contract:record": "pnpm --filter @steno/core build && node scripts/record-contract.mjs"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "fast-check": "^4.11.0",
     "typescript": "^5.9.0",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }
 }
